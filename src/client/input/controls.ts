@@ -1,40 +1,77 @@
 import type { CarInput } from '../../sim';
-import { FlickDetector } from './flick';
-import { angleDelta, pedalValue } from './wheel-math';
+import { angleDelta, sliderAxis, tiltRoll } from './math';
+import type { ControlSettings } from './settings';
 
-/** On-screen wheel lock each side, in radians (180 degrees). */
-const WHEEL_LOCK = Math.PI;
-/** Return-to-center speed when the wheel is released (1/s). */
-const WHEEL_RETURN_RATE = 10;
-/** Touches closer than this to the wheel center (px) give no reliable angle. */
-const WHEEL_DEADZONE_PX = 14;
+const STEER_DEADZONE_PX = 4;
+const STEER_CURVE = 1.3;
+const PEDAL_DEADZONE_PX = 6;
+/** Rate the steering returns to center after the thumb lifts (1/s). */
+const STEER_RETURN_RATE = 14;
+/** Smoothing for tilt readings (1/s); higher follows the phone faster. */
+const TILT_SMOOTHING = 20;
+
+export interface ControlElements {
+  steerZone: HTMLElement;
+  pedalZone: HTMLElement;
+  steerIndicator: HTMLElement;
+  steerKnob: HTMLElement;
+  pedalIndicator: HTMLElement;
+  pedalKnob: HTMLElement;
+  shiftUp: HTMLElement;
+  shiftDown: HTMLElement;
+}
+
+interface Slider {
+  pointer: number | null;
+  anchorX: number;
+  anchorY: number;
+}
 
 /**
- * Touch controls: steering wheel on the left, brake and gas on the right.
- * Quick flick on gas = upshift, quick flick on brake = downshift.
+ * Touch controls:
+ * - Left half: put a thumb down anywhere and slide sideways to steer (or tilt the phone).
+ * - Right half: put a thumb down anywhere, slide up for gas, down for brake.
+ * - Paddles at the top corners: left = shift down, right = shift up (hidden with auto-shift).
  */
 export class TouchControls {
-  wheelRotation = 0;
+  steer = 0;
   throttle = 0;
   brake = 0;
-  private wheelPointer: number | null = null;
-  private lastFingerAngle = 0;
+  private steerTarget = 0;
+  private steerSlider: Slider = { pointer: null, anchorX: 0, anchorY: 0 };
+  private pedalSlider: Slider = { pointer: null, anchorX: 0, anchorY: 0 };
   private pendingUp = 0;
   private pendingDown = 0;
+  private tiltCenter: number | null = null;
+  private tiltRaw: number | null = null;
 
   constructor(
-    private readonly wheelEl: HTMLElement,
-    gasEl: HTMLElement,
-    brakeEl: HTMLElement,
+    private readonly el: ControlElements,
+    private settings: ControlSettings,
     private readonly onShift: (dir: 1 | -1) => void = () => {},
   ) {
-    this.bindWheel();
-    this.bindPedal(gasEl, (v) => (this.throttle = v), () => this.queueShift(1));
-    this.bindPedal(brakeEl, (v) => (this.brake = v), () => this.queueShift(-1));
+    this.bindSteer();
+    this.bindPedal();
+    this.bindPaddle(el.shiftUp, 1);
+    this.bindPaddle(el.shiftDown, -1);
+    addEventListener('devicemotion', (e) => this.onMotion(e));
+    this.applySettings(settings);
   }
 
-  get steer(): number {
-    return this.wheelRotation / WHEEL_LOCK;
+  applySettings(s: ControlSettings): void {
+    this.settings = s;
+    document.body.dataset.steering = s.steering;
+    document.body.dataset.shifting = s.shifting;
+    this.recenterTilt();
+  }
+
+  /** Use the phone's current angle as straight ahead. */
+  recenterTilt(): void {
+    this.tiltCenter = this.tiltRaw;
+  }
+
+  get tiltAvailable(): boolean {
+    return this.tiltRaw !== null;
   }
 
   /** Called once per sim tick. Shift requests are delivered on exactly one tick each. */
@@ -45,6 +82,7 @@ export class TouchControls {
       brake: this.brake,
       shiftUp: this.pendingUp > 0,
       shiftDown: this.pendingDown > 0,
+      autoShift: this.settings.shifting === 'auto',
     };
     if (this.pendingUp > 0) this.pendingUp--;
     if (this.pendingDown > 0) this.pendingDown--;
@@ -53,82 +91,135 @@ export class TouchControls {
 
   /** Called once per rendered frame with real elapsed seconds. */
   update(dt: number): void {
-    if (this.wheelPointer === null && this.wheelRotation !== 0) {
-      this.wheelRotation *= Math.exp(-WHEEL_RETURN_RATE * dt);
-      if (Math.abs(this.wheelRotation) < 0.002) this.wheelRotation = 0;
+    if (this.settings.steering === 'tilt') {
+      this.steerTarget = this.tiltSteer();
+      this.steer += (this.steerTarget - this.steer) * (1 - Math.exp(-TILT_SMOOTHING * dt));
+    } else if (this.steerSlider.pointer === null) {
+      this.steer *= Math.exp(-STEER_RETURN_RATE * dt);
+      if (Math.abs(this.steer) < 0.002) this.steer = 0;
+    } else {
+      this.steer = this.steerTarget;
     }
-    this.wheelEl.style.transform = `rotate(${this.wheelRotation}rad)`;
+    this.el.steerKnob.style.transform = `translateX(${this.steer * this.steerRange()}px)`;
+  }
+
+  private steerRange(): number {
+    return Math.min(130, innerWidth * 0.14);
+  }
+
+  private pedalRange(): number {
+    return Math.min(110, innerHeight * 0.24);
+  }
+
+  private tiltSteer(): number {
+    if (this.tiltRaw === null) return 0;
+    if (this.tiltCenter === null) this.tiltCenter = this.tiltRaw;
+    const deg = (angleDelta(this.tiltCenter, this.tiltRaw) * 180) / Math.PI;
+    const v = Math.max(-1, Math.min(1, deg / this.settings.tiltRange));
+    return this.settings.invertTilt ? -v : v;
+  }
+
+  private onMotion(e: DeviceMotionEvent): void {
+    const g = e.accelerationIncludingGravity;
+    if (!g || g.x === null || g.y === null) return;
+    const angle = screen.orientation?.angle ?? (window as { orientation?: number }).orientation ?? 0;
+    this.tiltRaw = tiltRoll(g.x, g.y, Number(angle));
   }
 
   private queueShift(dir: 1 | -1): void {
+    if (this.settings.shifting === 'auto') return;
     if (dir > 0) this.pendingUp++;
     else this.pendingDown++;
     this.onShift(dir);
   }
 
-  private fingerAngle(e: PointerEvent): number | null {
-    const r = this.wheelEl.getBoundingClientRect();
-    const dx = e.clientX - (r.left + r.width / 2);
-    const dy = e.clientY - (r.top + r.height / 2);
-    if (Math.hypot(dx, dy) < WHEEL_DEADZONE_PX) return null;
-    return Math.atan2(dy, dx);
+  private bindSteer(): void {
+    const { steerZone, steerIndicator } = this.el;
+    this.bindSlider(steerZone, this.steerSlider, {
+      enabled: () => this.settings.steering === 'slider',
+      down: (s) => {
+        place(steerIndicator, s.anchorX, s.anchorY);
+        steerIndicator.classList.add('active');
+      },
+      move: (dx) => {
+        this.steerTarget = sliderAxis(dx, this.steerRange(), STEER_DEADZONE_PX, STEER_CURVE);
+      },
+      up: () => {
+        steerIndicator.classList.remove('active');
+      },
+    });
   }
 
-  private bindWheel(): void {
-    const el = this.wheelEl;
-    el.addEventListener('pointerdown', (e) => {
-      if (this.wheelPointer !== null) return;
-      this.wheelPointer = e.pointerId;
-      capture(el, e.pointerId);
-      this.lastFingerAngle = this.fingerAngle(e) ?? this.lastFingerAngle;
+  private bindPedal(): void {
+    const { pedalZone, pedalIndicator, pedalKnob } = this.el;
+    this.bindSlider(pedalZone, this.pedalSlider, {
+      enabled: () => true,
+      down: (s) => {
+        place(pedalIndicator, s.anchorX, s.anchorY);
+        pedalIndicator.classList.add('active');
+      },
+      move: (_dx, dy) => {
+        const range = this.pedalRange();
+        const v = sliderAxis(-dy, range, PEDAL_DEADZONE_PX);
+        this.throttle = Math.max(0, v);
+        this.brake = Math.max(0, -v);
+        pedalKnob.style.transform = `translateY(${-v * range}px)`;
+        pedalIndicator.dataset.state = v > 0 ? 'gas' : v < 0 ? 'brake' : '';
+      },
+      up: () => {
+        this.throttle = 0;
+        this.brake = 0;
+        pedalKnob.style.transform = '';
+        pedalIndicator.dataset.state = '';
+        pedalIndicator.classList.remove('active');
+      },
+    });
+  }
+
+  private bindSlider(
+    zone: HTMLElement,
+    s: Slider,
+    h: { enabled(): boolean; down(s: Slider): void; move(dx: number, dy: number): void; up(): void },
+  ): void {
+    zone.addEventListener('pointerdown', (e) => {
+      if (s.pointer !== null || !h.enabled()) return;
+      s.pointer = e.pointerId;
+      s.anchorX = e.clientX;
+      s.anchorY = e.clientY;
+      capture(zone, e.pointerId);
+      h.down(s);
+      h.move(0, 0);
       e.preventDefault();
     });
-    el.addEventListener('pointermove', (e) => {
-      if (e.pointerId !== this.wheelPointer) return;
-      const a = this.fingerAngle(e);
-      if (a === null) return;
-      const next = this.wheelRotation + angleDelta(this.lastFingerAngle, a);
-      this.wheelRotation = Math.max(-WHEEL_LOCK, Math.min(WHEEL_LOCK, next));
-      this.lastFingerAngle = a;
+    zone.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== s.pointer) return;
+      h.move(e.clientX - s.anchorX, e.clientY - s.anchorY);
     });
     const release = (e: PointerEvent) => {
-      if (e.pointerId === this.wheelPointer) this.wheelPointer = null;
+      if (e.pointerId !== s.pointer) return;
+      s.pointer = null;
+      h.up();
     };
-    el.addEventListener('pointerup', release);
-    el.addEventListener('pointercancel', release);
+    zone.addEventListener('pointerup', release);
+    zone.addEventListener('pointercancel', release);
   }
 
-  private bindPedal(el: HTMLElement, set: (v: number) => void, onFlick: () => void): void {
-    let pointer: number | null = null;
-    const flick = new FlickDetector();
-    const valueAt = (e: PointerEvent) => {
-      const r = el.getBoundingClientRect();
-      return pedalValue(e.clientY, r.top, r.height);
-    };
+  private bindPaddle(el: HTMLElement, dir: 1 | -1): void {
     el.addEventListener('pointerdown', (e) => {
-      if (pointer !== null) return;
-      pointer = e.pointerId;
-      capture(el, e.pointerId);
-      flick.reset();
-      flick.add(e.timeStamp, e.clientX, e.clientY);
-      set(valueAt(e));
+      e.preventDefault();
       el.classList.add('pressed');
-      e.preventDefault();
+      this.queueShift(dir);
     });
-    el.addEventListener('pointermove', (e) => {
-      if (e.pointerId !== pointer) return;
-      set(valueAt(e));
-      if (flick.add(e.timeStamp, e.clientX, e.clientY)) onFlick();
-    });
-    const release = (e: PointerEvent) => {
-      if (e.pointerId !== pointer) return;
-      pointer = null;
-      set(0);
-      el.classList.remove('pressed');
-    };
+    const release = () => el.classList.remove('pressed');
     el.addEventListener('pointerup', release);
     el.addEventListener('pointercancel', release);
+    el.addEventListener('pointerleave', release);
   }
+}
+
+function place(el: HTMLElement, x: number, y: number): void {
+  el.style.left = `${x}px`;
+  el.style.top = `${y}px`;
 }
 
 /** Keep receiving a finger's moves after it slides off the control. */
@@ -137,5 +228,16 @@ function capture(el: HTMLElement, pointerId: number): void {
     el.setPointerCapture(pointerId);
   } catch {
     // Pointer already gone (e.g. lifted in the same frame); nothing to capture.
+  }
+}
+
+/** iOS only delivers motion events after the player allows it, from inside a tap. */
+export async function requestMotionPermission(): Promise<boolean> {
+  const DME = (globalThis as { DeviceMotionEvent?: { requestPermission?: () => Promise<string> } }).DeviceMotionEvent;
+  if (!DME?.requestPermission) return true;
+  try {
+    return (await DME.requestPermission()) === 'granted';
+  } catch {
+    return false;
   }
 }

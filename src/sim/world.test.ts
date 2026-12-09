@@ -45,4 +45,17 @@ describe('world step', () => {
     const w = run(createWorld(), { throttle: 1 }, 10);
     expect(w.cars[0].rpm).toBeGreaterThan(CAR_PARAMS.maxRpm * 0.97);
   });
+
+  it('auto-shift climbs through the gears and comes back down when braking', () => {
+    let w = run(createWorld(), { throttle: 1, autoShift: true }, 25);
+    expect(w.cars[0].gear).toBeGreaterThanOrEqual(5);
+    expect(w.cars[0].rpm).toBeLessThan(CAR_PARAMS.maxRpm);
+    w = run(w, { brake: 1, autoShift: true }, 10);
+    expect(w.cars[0].gear).toBe(1);
+  });
+
+  it('auto-shift ignores manual shift requests', () => {
+    const w = stepWorld(createWorld(), [{ ...NEUTRAL_INPUT, shiftUp: true, autoShift: true }]);
+    expect(w.cars[0].gear).toBe(1);
+  });
 });

@@ -117,14 +117,13 @@ fuel per lap, and tire life in laps. A debug overlay on screen shows per-wheel l
 
 ## 5. Controls (landscape)
 
-- **Left: steering wheel.** Drag around its center to rotate it. Rotation maps to steering angle through
-  a steering ratio, with a limited lock (about ±180° of on-screen wheel). Option for the wheel to spring back
-  to center when released. Optional speed-sensitive steering as an assist.
-- **Right: gas and brake buttons.** Analog by finger position: sliding up the button presses harder,
-  so partial throttle and trail braking are possible. Tap-and-hold gives a set default.
-- **Shifting by swipe.** A quick flick (detected by velocity, so it doesn't fight the analog slide) on the gas
-  button shifts up; a quick flick on the brake button shifts down. The flick direction is a detail to settle in testing.
-- Feedback: engine sound and a shift-light bar at the top so shifting can be done by eye and ear.
+Revised after playing phase 0: the rotating wheel and swipe shifting were replaced. Schemes are switchable in a settings menu and saved on the phone.
+
+- **Left half: thumb slider steering.** Put the thumb down anywhere; sliding sideways steers, with finer control near center. Releasing returns the steering to center.
+- **Optional: tilt steering.** Roll the phone like a wheel. Adjustable angle for full lock, reversible direction, and a "set as straight" calibration.
+- **Right half: one-thumb pedal.** Put the thumb down anywhere; slide up for gas, down for brake. Analog, so partial throttle and trail braking work.
+- **Shifting:** paddle buttons in the top corners (left = down, right = up), or automatic shifting as a driver aid (runs inside the sim so it is deterministic).
+- Feedback: engine sound and shift lights so shifting can be done by eye and ear.
 - Pit lane: the limiter engages automatically at the pit entry line (manual button as an option).
 
 ## 6. Race systems

@@ -7,29 +7,48 @@ html, body {
 #world { position: absolute; inset: 0; width: 100%; height: 100%; }
 
 /* Controls */
-.control { position: absolute; touch-action: none; }
-#wheel {
-  left: calc(env(safe-area-inset-left) + 4vh); bottom: 6vh;
-  width: 42vh; height: 42vh; border-radius: 50%;
-  border: 3.2vh solid rgba(255,255,255,.55); background: rgba(255,255,255,.06);
-}
-#wheel::before { /* spoke */
-  content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 2.4vh; margin-top: -1.2vh;
-  background: rgba(255,255,255,.45);
-}
-#wheel::after { /* top marker */
-  content: ''; position: absolute; left: 50%; top: -3.2vh; width: 2.4vh; height: 3.2vh; margin-left: -1.2vh;
-  background: #e33;
-}
-.pedal {
-  bottom: 6vh; width: 17vh; height: 52vh; border-radius: 2vh;
-  border: .5vh solid rgba(255,255,255,.5); background: rgba(255,255,255,.06);
-  display: flex; align-items: flex-end; justify-content: center; padding-bottom: 2vh;
-  font-weight: 700; font-size: 3vh; letter-spacing: .1em;
-}
-.pedal.pressed { background: rgba(255,255,255,.18); }
-#gas { right: calc(env(safe-area-inset-right) + 4vh); border-color: rgba(80,220,120,.8); }
-#brake { right: calc(env(safe-area-inset-right) + 25vh); border-color: rgba(240,80,80,.8); }
+.zone { position: absolute; top: 0; bottom: 0; width: 50%; touch-action: none; }
+#steer-zone { left: 0; }
+#pedal-zone { right: 0; }
+body[data-steering="tilt"] #steer-zone { pointer-events: none; }
+
+.indicator { position: absolute; pointer-events: none; opacity: 0; transition: opacity .15s; }
+.indicator.active { opacity: 1; }
+.indicator .track, .indicator .knob { position: absolute; border-radius: 99px; }
+.indicator .knob { width: 7vh; height: 7vh; margin: -3.5vh 0 0 -3.5vh; left: 0; top: 0;
+  background: rgba(255,255,255,.85); box-shadow: 0 0 0 .4vh rgba(0,0,0,.3); }
+#steer-ind .track { width: min(260px, 28vw); height: 1.4vh; left: calc(min(260px, 28vw) / -2); top: -.7vh;
+  background: rgba(255,255,255,.22); }
+#pedal-ind .track { width: 1.4vh; height: min(220px, 48vh); top: calc(min(220px, 48vh) / -2); left: -.7vh;
+  background: linear-gradient(to bottom, rgba(80,220,120,.6) 0 50%, rgba(240,80,80,.6) 50% 100%); }
+#pedal-ind[data-state="gas"] .knob { background: #5d8; }
+#pedal-ind[data-state="brake"] .knob { background: #f66; }
+
+.paddle { position: absolute; top: calc(env(safe-area-inset-top) + 9vh); width: 15vh; height: 19vh; z-index: 2;
+  border-radius: 2vh; border: .4vh solid rgba(255,255,255,.5); background: rgba(255,255,255,.07);
+  color: #eee; font-size: 7vh; font-weight: 300; touch-action: none; }
+.paddle.pressed { background: rgba(255,255,255,.3); }
+#shift-down { left: calc(env(safe-area-inset-left) + 3vh); }
+#shift-up { right: calc(env(safe-area-inset-right) + 3vh); }
+body[data-shifting="auto"] .paddle { display: none; }
+
+#menu-btn { position: absolute; top: 2vh; left: calc(50% - 32vh); width: 9vh; height: 9vh; z-index: 2;
+  border: none; border-radius: 50%; background: rgba(255,255,255,.1); color: #eee; font-size: 5vh; touch-action: none; }
+#hint { position: absolute; bottom: 5vh; left: 50%; transform: translateX(-50%); font-size: 2.2vh; opacity: .45;
+  pointer-events: none; white-space: nowrap; transition: opacity 1s; }
+#hint.gone { opacity: 0; }
+
+/* Settings */
+#settings .row { display: flex; align-items: center; gap: 3vh; margin: 1.2vh 0; width: min(90vw, 640px); }
+#settings .row > span { flex: 0 0 34%; text-align: right; opacity: .8; }
+.seg { display: flex; border-radius: 1.5vh; overflow: hidden; border: 1px solid #555; }
+.seg button, .action { background: #2a2e33; color: #eee; border: none; padding: 2vh 3vh; font-size: 3.4vh; }
+.seg button + button { border-left: 1px solid #555; }
+.seg button.on { background: #3d7bd9; }
+.action { border-radius: 1.5vh; margin-top: 1vh; }
+#resume { margin-top: 3vh; background: #3d7bd9; padding: 2.4vh 8vh; }
+body:not([data-steering="tilt"]) .tilt-only { display: none !important; }
+#tilt-warning { color: #fc6; }
 
 /* HUD */
 #hud { position: absolute; top: 2vh; left: 50%; transform: translateX(-50%); text-align: center; pointer-events: none; }
@@ -50,11 +69,11 @@ html, body {
 #shift-flash.show { animation: flash .35s ease-out; }
 @keyframes flash { from { opacity: 1; } to { opacity: 0; } }
 
-#inputs { position: absolute; top: 2vh; right: calc(env(safe-area-inset-right) + 3vh); display: flex; gap: 1vh; pointer-events: none; }
+#inputs { position: absolute; top: 2vh; right: calc(env(safe-area-inset-right) + 21vh); display: flex; gap: 1vh; pointer-events: none; }
 .bar { width: 1.6vh; height: 10vh; background: #333; position: relative; }
 .bar i { position: absolute; bottom: 0; left: 0; right: 0; }
 #in-throttle { background: #3c6; } #in-brake { background: #e44; }
-#steer-bar { position: absolute; top: 2vh; left: calc(env(safe-area-inset-left) + 3vh); width: 20vh; height: 1.6vh; background: #333; pointer-events: none; }
+#steer-bar { position: absolute; top: 3vh; left: calc(env(safe-area-inset-left) + 3vh); width: 20vh; height: 1.6vh; background: #333; pointer-events: none; }
 #in-steer { position: absolute; top: 0; bottom: 0; width: .6vh; margin-left: -.3vh; background: #fff; left: 50%; }
 #debug { position: absolute; bottom: 1vh; left: 50%; transform: translateX(-50%); font-size: 1.8vh; opacity: .5; pointer-events: none; }
 

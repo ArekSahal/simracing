@@ -9,6 +9,8 @@ export interface CarInput {
   /** Edge-triggered: true only on the tick the shift is requested. */
   shiftUp: boolean;
   shiftDown: boolean;
+  /** Driver aid: the car picks gears itself (manual shift requests are ignored). */
+  autoShift?: boolean;
 }
 
 export const NEUTRAL_INPUT: CarInput = Object.freeze({
@@ -17,6 +19,7 @@ export const NEUTRAL_INPUT: CarInput = Object.freeze({
   brake: 0,
   shiftUp: false,
   shiftDown: false,
+  autoShift: false,
 });
 
 export interface CarState {
