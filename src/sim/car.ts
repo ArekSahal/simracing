@@ -20,7 +20,19 @@ export const CAR_PARAMS = {
   dragCoeff: 0.0003,
   rollingDecel: 0.3,
   shiftTime: 0.08,
+  /** Auto-shift: upshift at this RPM, downshift when the lower gear would be below downshiftRpm. */
+  autoUpshiftRpm: 7600,
+  autoDownshiftRpm: 6800,
 };
+
+/** Gear change the auto-shift aid wants for this car right now: +1, -1 or 0. */
+export function autoShiftDecision(car: CarState): -1 | 0 | 1 {
+  const p = CAR_PARAMS;
+  if (car.shiftTimer > 0) return 0;
+  if (car.gear < p.gearRatios.length && rpmFor(car.speed, car.gear) >= p.autoUpshiftRpm) return 1;
+  if (car.gear > 1 && rpmFor(car.speed, car.gear - 1) < p.autoDownshiftRpm) return -1;
+  return 0;
+}
 
 function overallRatio(gear: number): number {
   return CAR_PARAMS.gearRatios[gear - 1] * CAR_PARAMS.finalDrive;
@@ -39,10 +51,18 @@ export function stepCar(car: CarState, input: CarInput, dt: number): CarState {
   const p = CAR_PARAMS;
   let { gear, shiftTimer } = car;
 
-  if (input.shiftUp && gear < p.gearRatios.length) {
+  let up = input.shiftUp;
+  let down = input.shiftDown;
+  if (input.autoShift) {
+    const d = autoShiftDecision(car);
+    up = d > 0;
+    down = d < 0;
+  }
+
+  if (up && gear < p.gearRatios.length) {
     gear += 1;
     shiftTimer = p.shiftTime;
-  } else if (input.shiftDown && gear > 1) {
+  } else if (down && gear > 1) {
     gear -= 1;
     shiftTimer = p.shiftTime;
   }

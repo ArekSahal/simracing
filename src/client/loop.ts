@@ -32,15 +32,3 @@ export class FixedStepper {
     return ticks;
   }
 }
-
-export function startRaf(stepper: FixedStepper): () => void {
-  let last = performance.now();
-  let handle = 0;
-  const frame = (now: number) => {
-    stepper.advance((now - last) / 1000);
-    last = now;
-    handle = requestAnimationFrame(frame);
-  };
-  handle = requestAnimationFrame(frame);
-  return () => cancelAnimationFrame(handle);
-}

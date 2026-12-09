@@ -14,6 +14,9 @@
   <body>
     <canvas id="world"></canvas>
 
+    <div id="steer-zone" class="zone"></div>
+    <div id="pedal-zone" class="zone"></div>
+
     <div id="hud">
       <div id="shift-lights"><i></i><i></i><i></i><i></i><i></i></div>
       <div id="rpm"><div id="rpm-fill"></div></div>
@@ -27,15 +30,47 @@
     </div>
     <div id="debug"></div>
 
-    <div id="wheel" class="control"></div>
-    <div id="brake" class="control pedal">BRAKE</div>
-    <div id="gas" class="control pedal">GAS</div>
+    <div id="steer-ind" class="indicator"><div class="track"></div><div id="steer-knob" class="knob"></div></div>
+    <div id="pedal-ind" class="indicator"><div class="track"></div><div id="pedal-knob" class="knob"></div></div>
+
+    <button id="shift-down" class="paddle">−</button>
+    <button id="shift-up" class="paddle">+</button>
+    <button id="menu-btn" aria-label="Settings">⚙</button>
+    <div id="hint">Left thumb: slide sideways to steer · Right thumb: slide up for gas, down for brake</div>
 
     <div id="start" class="overlay">
       <h1>Simracing</h1>
       <p>Tap to start</p>
-      <p>Turn the wheel on the left. Press higher on a pedal to press harder.</p>
-      <p>Flick the gas to shift up, flick the brake to shift down.</p>
+      <p>Left thumb: put it down anywhere and slide sideways to steer.</p>
+      <p>Right thumb: slide up for gas, down for brake.</p>
+      <p>Paddles in the top corners shift gears. ⚙ changes controls.</p>
+    </div>
+
+    <div id="settings" class="overlay" hidden>
+      <h1>Controls</h1>
+      <div class="row"><span>Steering</span>
+        <div class="seg" data-key="steering">
+          <button data-value="slider">Thumb slider</button><button data-value="tilt">Tilt phone</button>
+        </div>
+      </div>
+      <div class="row tilt-only"><span>Tilt for full lock</span>
+        <div class="seg" data-key="tiltRange">
+          <button data-value="20">20°</button><button data-value="30">30°</button><button data-value="45">45°</button>
+        </div>
+      </div>
+      <div class="row tilt-only"><span>Tilt direction</span>
+        <div class="seg" data-key="invertTilt">
+          <button data-value="false">Normal</button><button data-value="true">Reversed</button>
+        </div>
+      </div>
+      <div class="row tilt-only"><span></span><button id="recenter" class="action">Set current angle as straight</button></div>
+      <div class="row"><span>Shifting</span>
+        <div class="seg" data-key="shifting">
+          <button data-value="paddles">Paddles</button><button data-value="auto">Automatic</button>
+        </div>
+      </div>
+      <p id="tilt-warning" hidden>No motion data yet. Allow motion access when asked, or tilt the phone a little.</p>
+      <button id="resume" class="action">Resume</button>
     </div>
     <div id="rotate" class="overlay"><h1>↻</h1><p>Turn your phone sideways</p></div>
 

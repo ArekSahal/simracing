@@ -7,8 +7,10 @@ Top-down sim racing game for iPhone, built as a TypeScript web app. See [PLAN.md
 Merges to `main` deploy to GitHub Pages: https://areksahal.github.io/simracing/
 On iPhone, open it in Safari, turn the phone sideways, and use Share > Add to Home Screen for full screen.
 
-Controls: turn the wheel on the left. Press higher on a pedal to press harder.
-Flick the gas to shift up, flick the brake to shift down.
+Controls (change them with ⚙ in game; choices are saved on the phone):
+- Steering: put your left thumb down anywhere on the left half and slide sideways. Or switch to tilt steering.
+- Gas and brake: put your right thumb down anywhere on the right half, slide up for gas, down for brake.
+- Shifting: paddles in the top corners (left = down, right = up), or automatic.
 
 ## Develop
 

@@ -1,45 +1,53 @@
 import { describe, expect, it } from 'vitest';
-import { FlickDetector } from './flick';
-import { angleDelta, pedalValue } from './wheel-math';
+import { angleDelta, sliderAxis, tiltRoll } from './math';
 import { FixedStepper } from '../loop';
 
-describe('FlickDetector', () => {
-  it('fires once on a fast swipe', () => {
-    const f = new FlickDetector();
-    f.add(0, 100, 300);
-    expect(f.add(16, 100, 280)).toBe(false);
-    expect(f.add(32, 100, 250)).toBe(true);
-    expect(f.add(48, 100, 220)).toBe(false); // cooldown
+describe('sliderAxis', () => {
+  it('is zero inside the deadzone and signed outside it', () => {
+    expect(sliderAxis(3, 100, 5)).toBe(0);
+    expect(sliderAxis(-3, 100, 5)).toBe(0);
+    expect(sliderAxis(52.5, 100, 5)).toBeCloseTo(0.5);
+    expect(sliderAxis(-52.5, 100, 5)).toBeCloseTo(-0.5);
   });
 
-  it('ignores slow pedal travel', () => {
-    const f = new FlickDetector();
-    let fired = false;
-    for (let t = 0; t <= 1000; t += 16) fired ||= f.add(t, 100, 300 - t * 0.1);
-    expect(fired).toBe(false);
+  it('saturates at full range', () => {
+    expect(sliderAxis(500, 100)).toBe(1);
+    expect(sliderAxis(-500, 100)).toBe(-1);
   });
 
-  it('can fire again after the cooldown', () => {
-    const f = new FlickDetector();
-    f.add(0, 0, 0);
-    expect(f.add(30, 0, 50)).toBe(true);
-    f.add(400, 0, 50);
-    expect(f.add(430, 0, 100)).toBe(true);
+  it('a curve above 1 makes small offsets finer', () => {
+    expect(sliderAxis(50, 100, 0, 1.3)).toBeLessThan(0.5);
+    expect(sliderAxis(100, 100, 0, 1.3)).toBe(1);
   });
 });
 
-describe('wheel and pedal math', () => {
+describe('tilt', () => {
   it('angleDelta unwraps across the -PI/PI seam', () => {
     expect(angleDelta(Math.PI - 0.1, -Math.PI + 0.1)).toBeCloseTo(0.2);
     expect(angleDelta(-Math.PI + 0.1, Math.PI - 0.1)).toBeCloseTo(-0.2);
   });
 
-  it('pedalValue: bottom is light, top zone is full', () => {
-    expect(pedalValue(200, 0, 200)).toBeCloseTo(0.15);
-    expect(pedalValue(10, 0, 200)).toBe(1);
-    const mid = pedalValue(130, 0, 200);
-    expect(mid).toBeGreaterThan(0.4);
-    expect(mid).toBeLessThan(0.6);
+  // Gravity vector for a phone rolled by `roll` radians in the screen plane, landscape (screen angle 90).
+  const gravityLandscape = (roll: number) => {
+    // Screen axes: sx = -gy, sy = gx (for 90 degrees). Upright: gravity along -sy.
+    const sx = -Math.sin(roll) * 9.81;
+    const sy = -Math.cos(roll) * 9.81;
+    return { gx: sy, gy: -sx };
+  };
+
+  it('reads roll in landscape relative to a calibrated center', () => {
+    const c = gravityLandscape(0);
+    const r = gravityLandscape(0.3);
+    const center = tiltRoll(c.gx, c.gy, 90);
+    expect(Math.abs(angleDelta(center, tiltRoll(r.gx, r.gy, 90)))).toBeCloseTo(0.3);
+  });
+
+  it('gives the same delta when the platform flips the gravity sign', () => {
+    const c = gravityLandscape(0);
+    const r = gravityLandscape(0.3);
+    const normal = angleDelta(tiltRoll(c.gx, c.gy, 90), tiltRoll(r.gx, r.gy, 90));
+    const flipped = angleDelta(tiltRoll(-c.gx, -c.gy, 90), tiltRoll(-r.gx, -r.gy, 90));
+    expect(flipped).toBeCloseTo(normal);
   });
 });
 
