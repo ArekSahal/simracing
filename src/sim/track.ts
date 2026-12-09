@@ -30,6 +30,22 @@ export interface TrackDef {
   wallOffset: number;
   /** Where the start/finish line is, as a fraction of lap distance. */
   startFraction?: number;
+  /** Pit lane beside the start straight, on the right: entry and exit as meters before/after the line, box position after the line. */
+  pit?: { entryBefore: number; exitAfter: number; box: number };
+}
+
+export interface PitLane {
+  /** Lap distances of the pit entry and exit lines (the lane wraps across s = 0). */
+  entry: number;
+  exit: number;
+  /** Lane spans this range of lateral offset (right of the track). */
+  inner: number;
+  outer: number;
+  /** Pit box: lap distance and lateral offset of its center. */
+  boxS: number;
+  boxD: number;
+  /** Speed limit, m/s. */
+  limit: number;
 }
 
 export interface Track {
@@ -56,6 +72,7 @@ export interface Track {
   wall: Float64Array;
   /** Lap distances of the two sector boundaries. */
   sectors: [number, number];
+  pit: PitLane | null;
 }
 
 export interface TrackPos {
@@ -205,6 +222,24 @@ export function buildTrack(def: TrackDef): Track {
     }
   }
 
+  let pit: PitLane | null = null;
+  if (def.pit) {
+    const half = def.width / 2;
+    pit = {
+      entry: length - def.pit.entryBefore,
+      exit: def.pit.exitAfter,
+      inner: half + 3,
+      outer: half + 13,
+      boxS: def.pit.box,
+      boxD: half + 9,
+      limit: 60 / 3.6,
+    };
+    // Move the right-hand wall out past the pit lane along its length.
+    for (let i = 0; i < n; i++) {
+      if (inPitWindow(pit, length, i * step)) wall[i * 2 + 1] = Math.max(wall[i * 2 + 1], pit.outer + 3);
+    }
+  }
+
   return {
     name: def.name,
     width: def.width,
@@ -217,7 +252,19 @@ export function buildTrack(def: TrackDef): Track {
     gravel,
     wall,
     sectors: [length / 3, (2 * length) / 3],
+    pit,
   };
+}
+
+/** Is lap distance s between the pit entry and exit (wrapping across the line)? */
+export function inPitWindow(pit: PitLane, _length: number, s: number): boolean {
+  return pit.entry > pit.exit ? s >= pit.entry || s <= pit.exit : s >= pit.entry && s <= pit.exit;
+}
+
+/** Is this position in the pit lane itself (not just beside the track)? */
+export function inPitLane(track: Track, pos: TrackPos): boolean {
+  const p = track.pit;
+  return !!p && pos.d > track.width / 2 + 1.5 && pos.d < p.outer + 1 && inPitWindow(p, track.length, pos.s);
 }
 
 /**
@@ -254,6 +301,8 @@ export function surfaceAt(track: Track, pos: TrackPos): Surface {
   const half = track.width / 2;
   const ad = Math.abs(pos.d);
   if (ad <= half) return 'asphalt';
+  // The pit lane and the apron between it and the track are paved.
+  if (track.pit && pos.d > 0 && pos.d <= track.pit.outer && inPitWindow(track.pit, track.length, pos.s)) return 'asphalt';
   const side = pos.d > 0 ? 1 : 0;
   if (ad <= half + track.kerbWidth && track.kerb[pos.idx * 2 + side]) return 'kerb';
   return track.gravel[pos.idx * 2 + side] ? 'gravel' : 'grass';

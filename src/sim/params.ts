@@ -78,3 +78,41 @@ export const CAR = {
 };
 
 export type CarParams = typeof CAR;
+
+export type Compound = 'soft' | 'medium' | 'hard';
+
+/** Tire compounds: peak grip, wear rate, and the temperature window they work in (C). */
+export const COMPOUNDS: Record<Compound, { grip: number; wear: number; optimalTemp: number }> = {
+  soft: { grip: 1.05, wear: 1.7, optimalTemp: 80 },
+  medium: { grip: 1.0, wear: 1.0, optimalTemp: 90 },
+  hard: { grip: 0.96, wear: 0.6, optimalTemp: 100 },
+};
+
+export const FUEL = {
+  tankLiters: 100,
+  kgPerLiter: 0.74,
+  /** Burn rate in L/s: idle + full * throttle * rpm fraction. */
+  idleBurn: 0.004,
+  fullBurn: 0.075,
+};
+
+export const TIRE_THERMAL = {
+  ambient: 25,
+  /** Temperature a fresh set of tires starts at (C). */
+  freshTemp: 45,
+  /** Heat capacity of the tread, J/K. */
+  heatCapacity: 9000,
+  /** Fraction of rolling (carcass flex) power per N load per m/s that heats the tire. */
+  rollingHeat: 0.004,
+  /** Cooling: W per K above ambient, rising with speed. */
+  cooling: 18,
+  coolingPerSpeed: 1.2,
+  /** Grip lost at the edge of the window and beyond (fraction), and the window half-width (K). */
+  tempGripLoss: 0.15,
+  tempWindow: 40,
+  /** Wear per joule of sliding energy (medium compound, 1x). */
+  wearPerJoule: 1.2e-7,
+  /** Grip lost by fully worn tires: gradual to 70% wear, then steep. */
+  wearGripLoss: 0.08,
+  wearCliffLoss: 0.17,
+};

@@ -46,14 +46,39 @@
     <button id="shift-down" class="paddle">−</button>
     <button id="shift-up" class="paddle">+</button>
     <button id="menu-btn" aria-label="Settings">⚙</button>
+    <button id="pit-btn">PIT</button>
+    <div id="car-panel">
+      <div id="tires"><i></i><i></i><i></i><i></i></div>
+      <div><div id="fuel"></div><div id="pit-plan"></div></div>
+    </div>
+    <div id="pit-banner" hidden></div>
     <div id="hint">Left thumb: slide sideways to steer · Right thumb: slide up for gas, down for brake</div>
 
     <div id="start" class="overlay">
       <h1>Simracing</h1>
-      <p>Tap to start</p>
-      <p>Left thumb: put it down anywhere and slide sideways to steer.</p>
-      <p>Right thumb: slide up for gas, down for brake.</p>
-      <p>Gears shift automatically. ⚙ switches to manual (flick the right thumb sideways) and other options.</p>
+      <div class="row"><span>Race length</span>
+        <div class="seg" data-setup="laps">
+          <button data-value="5">5 laps</button><button data-value="10">10 laps</button><button data-value="20">20 laps</button>
+        </div>
+      </div>
+      <div class="row"><span>Tire &amp; fuel use</span>
+        <div class="seg" data-setup="use">
+          <button data-value="1">Real (1x)</button><button data-value="2">2x</button><button data-value="3">3x</button>
+        </div>
+      </div>
+      <div class="row"><span>Starting tires</span>
+        <div class="seg" data-setup="compound">
+          <button data-value="soft">Soft</button><button data-value="medium">Medium</button><button data-value="hard">Hard</button>
+        </div>
+      </div>
+      <div class="row"><span>Starting fuel</span>
+        <div class="seg" data-setup="fuel">
+          <button data-value="30">30 L</button><button data-value="50">50 L</button><button data-value="75">75 L</button><button data-value="100">Full</button>
+        </div>
+      </div>
+      <p id="fuel-estimate"></p>
+      <div class="buttons"><button id="start-practice" class="action">Practice</button><button id="start-race" class="action primary">Start race</button></div>
+      <p class="small">Left thumb: slide sideways to steer · Right thumb: up = gas, down = brake · ⚙ for controls</p>
       <div id="install-hint" hidden>
         <b>Want fullscreen?</b> Tap Share <span class="share-icon" aria-hidden="true"></span> in Safari, then
         <b>Add to Home Screen</b>, and open the game from the new icon.
@@ -105,7 +130,28 @@
         </div>
       </div>
       <p id="tilt-warning" hidden>No motion data yet. Allow motion access when asked, or tilt the phone a little.</p>
-      <div class="buttons"><button id="reset-car" class="action">Reset car to track</button><button id="resume" class="action">Resume</button></div>
+      <div class="buttons"><button id="quit" class="action">Main menu</button><button id="reset-car" class="action">Reset car to track</button><button id="resume" class="action primary">Resume</button></div>
+    </div>
+    <div id="pit-menu" class="overlay" hidden>
+      <h1>Pit stop plan</h1>
+      <div class="row"><span>Fuel to add</span>
+        <div class="seg" data-pit="fuel">
+          <button data-value="0">None</button><button data-value="10">+10 L</button><button data-value="20">+20 L</button><button data-value="40">+40 L</button><button data-value="100">Fill</button>
+        </div>
+      </div>
+      <div class="row"><span>Tires</span>
+        <div class="seg" data-pit="tires">
+          <button data-value="">Keep</button><button data-value="soft">Soft</button><button data-value="medium">Medium</button><button data-value="hard">Hard</button>
+        </div>
+      </div>
+      <p id="pit-estimate"></p>
+      <p class="small">Take the pit lane on the right before the start line, keep to 60 km/h, and stop in the box.</p>
+      <div class="buttons"><button id="pit-done" class="action primary">Done</button></div>
+    </div>
+    <div id="finish" class="overlay" hidden>
+      <h1>Finished</h1>
+      <div id="finish-body"></div>
+      <div class="buttons"><button id="finish-menu" class="action">Menu</button><button id="finish-again" class="action primary">Race again</button></div>
     </div>
     <div id="rotate" class="overlay"><h1>↻</h1><p>Turn your phone sideways</p></div>
 

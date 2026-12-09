@@ -16,4 +16,5 @@ export const LAKESIDE: TrackDef = {
     [-90, 430], [-110, 330], [-90, 230], [-130, 150], [-110, 60], [-60, 10],
   ],
   startFraction: 0.04,
+  pit: { entryBefore: 120, exitAfter: 250, box: 40 },
 };

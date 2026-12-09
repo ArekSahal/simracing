@@ -1,5 +1,21 @@
 import './style.css';
-import { CAR, LAKESIDE, SIM_DT, buildTrack, createWorld, stepWorld, type WorldState } from '../sim';
+import {
+  CAR,
+  COMPOUNDS,
+  FUEL,
+  LAKESIDE,
+  PRACTICE,
+  SIM_DT,
+  buildTrack,
+  createWorld,
+  serviceTime,
+  stepWorld,
+  type CarState,
+  type Compound,
+  type PitPlan,
+  type Session,
+  type WorldState,
+} from '../sim';
 import { LapRecorder, formatTime } from './laps';
 import { EngineAudio } from './audio';
 import { TouchControls, requestMotionPermission } from './input/controls';
@@ -62,7 +78,198 @@ const hud = {
   lapLast: $('lap-last'),
   lapBest: $('lap-best'),
   sectors: [...document.querySelectorAll<HTMLElement>('#sectors i')],
+  tires: [...document.querySelectorAll<HTMLElement>('#tires i')],
+  fuel: $('fuel'),
+  pitPlan: $('pit-plan'),
+  pitBanner: $('pit-banner'),
 };
+
+// --- Race setup --------------------------------------------------------------
+
+interface RaceSetup {
+  laps: number;
+  use: number;
+  compound: Compound;
+  fuel: number;
+}
+const SETUP_KEY = 'simracing.setup.v1';
+let setup: RaceSetup = { laps: 10, use: 3, compound: 'medium', fuel: 50 };
+try {
+  setup = { ...setup, ...JSON.parse(localStorage.getItem(SETUP_KEY) ?? '{}') };
+} catch {
+  // defaults
+}
+/** Typical fuel per lap of this track at 1x, refined from the driver's own laps. */
+let fuelPerLap = 2.6;
+let fuelAtLapStart = -1;
+let lapsSeenForFuel = -1;
+let lastPenalty = 0;
+let penaltyFlashUntil = 0;
+let finishShown = false;
+
+function estimateText(): string {
+  const perLap = fuelPerLap * setup.use;
+  const laps = Math.floor(setup.fuel / perLap);
+  const need = Math.ceil(perLap * (setup.laps + 0.5));
+  const stop = need > setup.fuel ? ` A ${setup.laps}-lap race needs about ${need} L: plan a stop.` : ` Enough for a ${setup.laps}-lap race.`;
+  return `${setup.fuel} L lasts about ${laps} laps at ${setup.use}x.${stop}`;
+}
+
+function renderSetup(): void {
+  for (const seg of document.querySelectorAll<HTMLElement>('#start .seg')) {
+    const key = seg.dataset.setup as keyof RaceSetup;
+    for (const b of seg.querySelectorAll<HTMLButtonElement>('button')) b.classList.toggle('on', b.dataset.value === String(setup[key]));
+  }
+  $('fuel-estimate').textContent = estimateText();
+}
+renderSetup();
+
+$('start').addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest('button');
+  const seg = b?.closest<HTMLElement>('.seg');
+  if (!b || !seg) return;
+  const key = seg.dataset.setup as keyof RaceSetup;
+  const raw = b.dataset.value ?? '';
+  setup = { ...setup, [key]: key === 'compound' ? raw : Number(raw) } as RaceSetup;
+  try {
+    localStorage.setItem(SETUP_KEY, JSON.stringify(setup));
+  } catch {
+    // ignore
+  }
+  renderSetup();
+});
+
+async function startSession(session: Session): Promise<void> {
+  audio.start();
+  if (settings.steering === 'tilt') await requestMotionPermission();
+  curr = prev = createWorld(track, session, { fuel: setup.fuel, compound: setup.compound });
+  fuelAtLapStart = -1;
+  lapsSeenForFuel = -1;
+  lastPenalty = 0;
+  finishShown = false;
+  $('start').hidden = true;
+  $('finish').hidden = true;
+  controls.recenterTilt();
+  paused = false;
+  setTimeout(() => $('hint').classList.add('gone'), 6000);
+}
+
+$('start-practice').addEventListener('click', () => startSession({ ...PRACTICE, wear: setup.use, fuelUse: setup.use }));
+$('start-race').addEventListener('click', () =>
+  startSession({ mode: 'race', laps: setup.laps, wear: setup.use, fuelUse: setup.use }),
+);
+
+// --- Pit plan ------------------------------------------------------------------
+
+let pitPlan: PitPlan = { fuel: 0, tires: null };
+
+function planText(p: PitPlan): string {
+  const parts = [p.fuel > 0 ? (p.fuel >= FUEL.tankLiters ? 'fill up' : `+${p.fuel} L`) : '', p.tires ? `${p.tires} tires` : ''];
+  const text = parts.filter(Boolean).join(', ');
+  return text ? `Pit: ${text}` : 'Pit: no service';
+}
+
+function renderPitMenu(): void {
+  for (const seg of document.querySelectorAll<HTMLElement>('#pit-menu .seg')) {
+    const key = seg.dataset.pit as keyof PitPlan;
+    for (const b of seg.querySelectorAll<HTMLButtonElement>('button')) {
+      b.classList.toggle('on', b.dataset.value === String(pitPlan[key] ?? ''));
+    }
+  }
+  $('pit-estimate').textContent = `Stop time about ${serviceTime(curr.cars[0], pitPlan).toFixed(1)} s plus the pit lane.`;
+}
+
+$('pit-btn').addEventListener('click', () => {
+  paused = true;
+  renderPitMenu();
+  $('pit-menu').hidden = false;
+});
+$('pit-menu').addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest('button');
+  const seg = b?.closest<HTMLElement>('.seg');
+  if (!b || !seg) return;
+  const raw = b.dataset.value ?? '';
+  pitPlan = seg.dataset.pit === 'fuel' ? { ...pitPlan, fuel: Number(raw) } : { ...pitPlan, tires: (raw || null) as Compound | null };
+  renderPitMenu();
+});
+$('pit-done').addEventListener('click', () => {
+  controls.setPitPlan(pitPlan);
+  $('pit-menu').hidden = true;
+  paused = false;
+});
+
+// --- Finish ----------------------------------------------------------------------
+
+function showFinish(car: CarState): void {
+  const t = car.timing;
+  const raceTime = (t.finishTick - t.raceStartTick) * SIM_DT + t.penalty;
+  $('finish-body').innerHTML = [
+    `Race time <b>${formatTime(raceTime)}</b>${t.penalty ? ` (incl. ${t.penalty} s penalty)` : ''}`,
+    `Best lap ${formatTime(t.bestLap)}`,
+    `Pit stops ${car.pit.stops}`,
+  ].join('<br>');
+  $('finish').hidden = false;
+}
+$('finish-again').addEventListener('click', () => startSession(curr.session));
+$('finish-menu').addEventListener('click', () => {
+  $('finish').hidden = true;
+  $('start').hidden = false;
+  paused = true;
+});
+
+const TIRE_COLD = '#5aa9ff';
+const TIRE_OK = '#4fd67a';
+const TIRE_WARM = '#f2b33d';
+const TIRE_HOT = '#ff5a4a';
+function tireColor(compound: Compound, temp: number): string {
+  const opt = COMPOUNDS[compound].optimalTemp;
+  if (temp < opt - 25) return TIRE_COLD;
+  if (temp < opt + 15) return TIRE_OK;
+  if (temp < opt + 30) return TIRE_WARM;
+  return TIRE_HOT;
+}
+
+function updateCarPanel(car: CarState, session: Session): void {
+  car.wheels.forEach((w, i) => {
+    const el = hud.tires[i];
+    el.style.background = tireColor(car.compound, w.temp);
+    el.textContent = `${Math.round((1 - w.wear) * 100)}`;
+  });
+  // Learn fuel use per lap from completed laps.
+  const t = car.timing;
+  if (t.laps !== lapsSeenForFuel) {
+    if (lapsSeenForFuel >= 0 && fuelAtLapStart > car.fuel && car.pit.stops === 0) {
+      fuelPerLap = (fuelAtLapStart - car.fuel) / Math.max(0.1, session.fuelUse);
+    }
+    fuelAtLapStart = car.fuel;
+    lapsSeenForFuel = t.laps;
+  }
+  const lapsLeft = car.fuel / (fuelPerLap * session.fuelUse);
+  hud.fuel.textContent = `${car.compound[0].toUpperCase()} · ${car.fuel.toFixed(1)} L · ${lapsLeft.toFixed(1)} laps`;
+  const remaining = session.mode === 'race' ? session.laps - t.laps : Infinity;
+  hud.fuel.classList.toggle('low', lapsLeft < Math.min(1.5, remaining));
+  hud.pitPlan.textContent = planText(car.pit.plan);
+
+  // Banner: pit stop, limiter, penalty, empty tank.
+  if (t.penalty > lastPenalty) {
+    lastPenalty = t.penalty;
+    penaltyFlashUntil = performance.now() + 3000;
+  }
+  let banner = '';
+  let warn = false;
+  if (car.pit.service > 0) banner = `PIT STOP ${car.pit.service.toFixed(1)} s`;
+  else if (performance.now() < penaltyFlashUntil) {
+    banner = '+5 s PIT LANE SPEEDING';
+    warn = true;
+  } else if (car.pit.inLane) banner = 'PIT LIMITER 60';
+  else if (car.fuel <= 0) {
+    banner = 'OUT OF FUEL';
+    warn = true;
+  }
+  hud.pitBanner.hidden = !banner;
+  hud.pitBanner.textContent = banner;
+  hud.pitBanner.classList.toggle('warn', warn);
+}
 
 /** Sector box color: purple = best ever, green = better than the best lap's sector, yellow = slower. */
 function sectorClass(time: number, best: number): string {
@@ -97,7 +304,14 @@ const stepper = new FixedStepper(SIM_DT, {
       paddles: settings.shifting === 'paddles',
     });
 
-    hud.lapNo.textContent = t.lapStartTick < 0 ? 'OUT LAP' : `LAP ${t.laps + 1}${t.invalid ? ' · INVALID' : ''}`;
+    const session = curr.session;
+    const lapLabel = session.mode === 'race' ? `LAP ${Math.min(t.laps + 1, session.laps)}/${session.laps}` : `LAP ${t.laps + 1}`;
+    hud.lapNo.textContent = t.lapStartTick < 0 ? (session.mode === 'race' ? 'FORMATION' : 'OUT LAP') : `${lapLabel}${t.invalid ? ' · INVALID' : ''}`;
+    updateCarPanel(curr.cars[0], session);
+    if (curr.cars[0].finished && !finishShown) {
+      finishShown = true;
+      showFinish(curr.cars[0]);
+    }
     hud.lapNo.classList.toggle('invalid', t.invalid);
     hud.lapTime.textContent = formatTime(lapSeconds);
     const delta = t.invalid ? null : laps.delta(t.s, lapSeconds);
@@ -191,6 +405,12 @@ $('clear-ghost').addEventListener('click', () => {
   renderSettings();
 });
 
+$('quit').addEventListener('click', () => {
+  settingsEl.hidden = true;
+  $('start').hidden = false;
+  paused = true;
+});
+
 $('recenter').addEventListener('click', () => {
   controls.recenterTilt();
   renderSettings();
@@ -208,11 +428,4 @@ $('resume').addEventListener('click', () => {
   paused = false;
 });
 
-$('start').addEventListener('click', async () => {
-  audio.start();
-  if (settings.steering === 'tilt') await requestMotionPermission();
-  $('start').hidden = true;
-  controls.recenterTilt();
-  paused = false;
-  setTimeout(() => $('hint').classList.add('gone'), 6000);
-});
+
