@@ -9,6 +9,7 @@ export interface ControlSettings {
   /** ABS, traction control and steering help. Off = sim. */
   aids: boolean;
   telemetry: boolean;
+  ghost: boolean;
   /** Tilt angle in degrees that gives full steering lock. */
   tiltRange: number;
   invertTilt: boolean;
@@ -20,6 +21,7 @@ export const DEFAULT_SETTINGS: ControlSettings = {
   camera: 'chase',
   aids: true,
   telemetry: false,
+  ghost: true,
   tiltRange: 30,
   invertTilt: false,
 };

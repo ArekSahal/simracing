@@ -13,6 +13,8 @@ export interface CarInput {
   autoShift?: boolean;
   /** Driver aids: ABS, traction control and speed-sensitive steering. Off = full sim. */
   aids?: boolean;
+  /** Edge-triggered: put the car back on the track, stopped (invalidates the lap). */
+  reset?: boolean;
 }
 
 export const NEUTRAL_INPUT: CarInput = Object.freeze({
@@ -72,6 +74,31 @@ export interface CarState {
   /** Filtered body accelerations in the car frame (m/s^2), used for weight transfer. */
   accelLong: number;
   accelLat: number;
+  /** Nearest track sample (search hint), -1 when there is no track. */
+  trackIdx: number;
+  timing: LapTiming;
+}
+
+/** Lap timing, in seconds. -1 means "none yet". */
+export interface LapTiming {
+  /** Distance along the lap, m. */
+  s: number;
+  /** Tick the current timed lap started, -1 on an out lap. */
+  lapStartTick: number;
+  sectorStartTick: number;
+  /** Sector the car is in: 0, 1 or 2. */
+  sector: number;
+  /** Sector times completed so far this lap. */
+  sectorTimes: number[];
+  /** Completed laps (timed). */
+  laps: number;
+  lastLap: number;
+  lastLapValid: boolean;
+  lastSectors: number[];
+  bestLap: number;
+  bestSectors: number[];
+  /** Current lap broke track limits (or the car was reset). */
+  invalid: boolean;
 }
 
 export interface WorldState {

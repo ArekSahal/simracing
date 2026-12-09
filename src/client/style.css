@@ -47,7 +47,7 @@ body:not([data-shifting="paddles"]) .paddle { display: none; }
 .seg button + button { border-left: 1px solid #555; }
 .seg button.on { background: #3d7bd9; }
 .action { border-radius: 1.5vh; margin-top: 1vh; }
-#resume { margin-top: 2vh; background: #3d7bd9; padding: 2.4vh 8vh; }
+#resume { background: #3d7bd9; }
 body:not([data-steering="tilt"]) .tilt-only { display: none !important; }
 #tilt-warning { color: #fc6; }
 
@@ -90,3 +90,23 @@ body:not([data-steering="tilt"]) .tilt-only { display: none !important; }
 #install-hint { margin-top: 2.5vh; padding: 1.6vh 3vh; border-radius: 1.5vh; background: #2a3b52; max-width: 80vw; line-height: 1.5; }
 .share-icon { display: inline-block; width: 1.1em; height: 1.3em; vertical-align: -0.25em; margin: 0 .15em;
   background: no-repeat center / contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 24' fill='none' stroke='%2369a8ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 15V2M5.5 6.5 10 2l4.5 4.5M6 10H3v12h14V10h-3'/%3E%3C/svg%3E"); }
+
+/* Lap timing */
+#lap-panel { position: absolute; top: calc(env(safe-area-inset-top) + 6.5vh); left: calc(env(safe-area-inset-left) + 3vh);
+  pointer-events: none; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+#lap-no { font-size: 2.6vh; font-weight: 700; letter-spacing: .08em; opacity: .85; }
+#lap-no.invalid { color: #ff6b5e; }
+#lap-time { font-size: 5vh; font-weight: 700; }
+#lap-delta { font-size: 3.4vh; font-weight: 700; margin-left: 1vh; }
+#lap-delta.faster { color: #5ee08a; }
+#lap-delta.slower { color: #ff6b5e; }
+#sectors { display: flex; gap: .6vh; margin: .6vh 0; }
+#sectors i { width: 6vh; height: 1.2vh; background: rgba(255,255,255,.2); border-radius: .4vh; }
+#sectors i.current { outline: .3vh solid rgba(255,255,255,.7); }
+#sectors i.purple { background: #b25cff; }
+#sectors i.green { background: #3ccf6a; }
+#sectors i.yellow { background: #f2c53d; }
+#lap-last, #lap-best { font-size: 2.4vh; opacity: .85; }
+#settings .buttons { display: flex; gap: 2vh; }
+#settings .buttons .action { margin-top: 2vh; padding: 2vh 4vh; }
+.action.small { padding: 1.2vh 2vh; margin: 0; }

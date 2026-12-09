@@ -43,6 +43,7 @@ export class TouchControls {
   private steerSlider: Slider = { pointer: null, anchorX: 0, anchorY: 0 };
   private pedalSlider: Slider = { pointer: null, anchorX: 0, anchorY: 0 };
   private swipe = new SwipeDetector();
+  private pendingReset = false;
   private pendingUp = 0;
   private pendingDown = 0;
   private tiltCenter: number | null = null;
@@ -68,6 +69,11 @@ export class TouchControls {
     this.recenterTilt();
   }
 
+  /** Put the car back on track on the next tick. */
+  requestReset(): void {
+    this.pendingReset = true;
+  }
+
   /** Use the phone's current angle as straight ahead. */
   recenterTilt(): void {
     this.tiltCenter = this.tiltRaw;
@@ -87,7 +93,9 @@ export class TouchControls {
       shiftDown: this.pendingDown > 0,
       autoShift: this.settings.shifting === 'auto',
       aids: this.settings.aids,
+      reset: this.pendingReset,
     };
+    this.pendingReset = false;
     if (this.pendingUp > 0) this.pendingUp--;
     if (this.pendingDown > 0) this.pendingDown--;
     return input;

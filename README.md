@@ -13,6 +13,7 @@ Controls (change them with ⚙ in game; choices are saved on the phone):
 - Shifting: automatic by default. Manual: while pressing the pedal, flick the right thumb right to shift up, left to shift down (or use paddle buttons).
 - Driving aids (ABS, traction control, steering help) are on by default; turn them off in ⚙ for full sim.
 - Tire telemetry (⚙): per-wheel load, slip and grip use. Tires on the car turn amber at the limit and red when sliding.
+- Track: Lakeside Ring (made up, 2.6 km). Lap and sector timing (purple = best, green = close, yellow = slower), track limits void the lap, best-lap ghost with live delta, minimap. ⚙ > Reset car to track if you get stuck.
 - Camera: follows the car so it always points up the screen, or a fixed north-up view.
 
 ## Develop
