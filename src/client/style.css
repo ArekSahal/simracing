@@ -150,3 +150,5 @@ body:not([data-steering="tilt"]) .tilt-only { display: none !important; }
 #start .seg button { padding: 1.1vh 2.4vh; font-size: 2.9vh; }
 #start h1 { font-size: 5.5vh; margin: 0 0 .5vh; }
 #start .action { margin-top: .6vh; }
+/* Elements with their own display (flex) must still hide when [hidden]. */
+[hidden] { display: none !important; }

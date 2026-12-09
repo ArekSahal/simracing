@@ -422,6 +422,7 @@ const stepper = new FixedStepper(SIM_DT, {
     renderer.draw(car, {
       camera: settings.camera,
       rivals,
+      racingLine: settings.racingLine,
       telemetry: settings.telemetry,
       ghost: settings.ghost ? laps.ghostAt(lapSeconds) : null,
       paddles: settings.shifting === 'paddles',

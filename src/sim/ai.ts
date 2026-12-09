@@ -75,7 +75,7 @@ export function racingLine(track: Track): RacingLine {
 }
 
 /** Speed profile for a grip fraction: cornering limit (with downforce), then braking back from each corner. */
-function speedProfile(track: Track, line: RacingLine, pace: number): Float64Array {
+export function speedProfile(track: Track, line: RacingLine, pace: number): Float64Array {
   const n = track.n;
   const v = new Float64Array(n);
   const mu = CAR.mu * pace;

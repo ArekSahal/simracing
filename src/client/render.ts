@@ -1,4 +1,4 @@
-import { CAR, wheelPositions, type CarState, type Track } from '../sim';
+import { CAR, racingLine, speedProfile, wheelPositions, type CarState, type Track } from '../sim';
 import type { Pose } from './laps';
 import { buildShapes, drawTrack, type TrackShapes } from './trackdraw';
 
@@ -6,6 +6,9 @@ const GRID = 10;
 const TIRE_LEN = 0.66;
 const TIRE_WIDTH = 0.26;
 const SKID_MAX = 4000;
+/** How far ahead the driving line is drawn (m), and the grip share its target speeds assume. */
+const LINE_AHEAD = 300;
+const LINE_PACE = 0.85;
 
 /** Fixed scatter of cones (seeded) so motion and rotation are easy to read on the empty test pad. */
 const CONES: [number, number][] = (() => {
@@ -41,6 +44,8 @@ export interface Rival {
 
 export interface DrawOptions {
   camera: 'chase' | 'fixed';
+  /** Show the driving line ahead of the car. */
+  racingLine?: boolean;
   /** Opponents to draw, and to show on the minimap. */
   rivals?: Rival[];
   telemetry: boolean;
@@ -84,6 +89,10 @@ export class Renderer {
   private lastWheel: ([number, number] | null)[] = [null, null, null, null];
   private shapes: TrackShapes | null = null;
   private minimap: Path2D | null = null;
+  /** Driving line points and target speeds (m/s) per track sample. */
+  private lineX: Float64Array | null = null;
+  private lineY: Float64Array | null = null;
+  private lineV: Float64Array | null = null;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -98,6 +107,15 @@ export class Renderer {
         else this.minimap.lineTo(track.px[j], track.py[j]);
       }
       this.minimap.closePath();
+      const line = racingLine(track);
+      this.lineX = new Float64Array(track.n);
+      this.lineY = new Float64Array(track.n);
+      for (let i = 0; i < track.n; i++) {
+        this.lineX[i] = track.px[i] + track.nx[i] * line.d[i];
+        this.lineY[i] = track.py[i] + track.ny[i] * line.d[i];
+      }
+      // Targets a quick but not flat-out driver can hold.
+      this.lineV = speedProfile(track, line, LINE_PACE);
     }
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Canvas 2D not available');
@@ -161,6 +179,7 @@ export class Renderer {
     const halfW = chase ? reach : w / 2 / scale + GRID;
     const halfH = chase ? reach : h / 2 / scale + GRID;
     if (this.track && this.shapes) drawTrack(ctx, this.track, this.shapes, scale);
+    if (opts.racingLine) this.drawRacingLine(car);
     ctx.strokeStyle = this.track ? 'rgba(0,0,0,0)' : '#3a4046';
     ctx.lineWidth = 1 / scale;
     ctx.beginPath();
@@ -215,6 +234,37 @@ export class Renderer {
 
     if (opts.telemetry) this.drawTelemetry(car);
     if (this.track) this.drawMinimap(car, opts);
+  }
+
+  /**
+   * The line ahead, colored like a sim's driving line: green where you can
+   * keep accelerating, yellow where your speed is about right (lift or
+   * coast), red where you're too fast and must brake. Fades out ahead.
+   */
+  private drawRacingLine(car: CarState): void {
+    const t = this.track;
+    if (!t || !this.lineX || !this.lineY || !this.lineV || car.trackIdx < 0) return;
+    const { ctx } = this;
+    const n = t.n;
+    const steps = Math.round(LINE_AHEAD / t.step);
+    const back = Math.round(10 / t.step);
+    const v = Math.abs(car.speed);
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 0.9;
+    for (let k = -back; k < steps; k += 2) {
+      const a = (car.trackIdx + k + n) % n;
+      const b = (a + 2) % n;
+      const target = this.lineV[b];
+      const color = target < v - 2 ? '255,70,55' : target < v + 4 ? '245,200,50' : '70,220,110';
+      const fade = k < 0 ? 0.3 : 0.85 * (1 - (0.7 * k) / steps);
+      ctx.strokeStyle = `rgba(${color},${fade.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.moveTo(this.lineX[a], this.lineY[a]);
+      ctx.lineTo(this.lineX[b], this.lineY[b]);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   /** Small track outline at the top right with the car (and ghost) on it. */
