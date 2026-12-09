@@ -86,6 +86,7 @@ export class TouchControls {
       shiftUp: this.pendingUp > 0,
       shiftDown: this.pendingDown > 0,
       autoShift: this.settings.shifting === 'auto',
+      aids: this.settings.aids,
     };
     if (this.pendingUp > 0) this.pendingUp--;
     if (this.pendingDown > 0) this.pendingDown--;

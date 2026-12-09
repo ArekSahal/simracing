@@ -1,5 +1,5 @@
 import './style.css';
-import { CAR_PARAMS, SIM_DT, createWorld, stepWorld, type WorldState } from '../sim';
+import { CAR, SIM_DT, createWorld, stepWorld, type WorldState } from '../sim';
 import { EngineAudio } from './audio';
 import { TouchControls, requestMotionPermission } from './input/controls';
 import { loadSettings, saveSettings, type ControlSettings } from './input/settings';
@@ -71,10 +71,10 @@ const stepper = new FixedStepper(SIM_DT, {
     controls.update(dt);
 
     const car = lerpCar(prev.cars[0], curr.cars[0], alpha);
-    renderer.draw(car, settings.camera);
-    audio.update(car.rpm, paused ? 0 : controls.throttle);
+    renderer.draw(car, { camera: settings.camera, telemetry: settings.telemetry });
+    audio.update(car.rpm, paused ? 0 : controls.throttle, car.limiter);
 
-    const rpmFrac = car.rpm / CAR_PARAMS.maxRpm;
+    const rpmFrac = car.rpm / CAR.maxRpm;
     hud.speed.textContent = String(Math.round(car.speed * 3.6));
     hud.gear.textContent = String(car.gear) + (settings.shifting === 'auto' ? 'A' : '');
     hud.rpmFill.style.width = `${rpmFrac * 100}%`;
@@ -122,7 +122,7 @@ function renderSettings(): void {
 }
 
 function setSetting(key: keyof ControlSettings, raw: string): void {
-  const value = key === 'tiltRange' ? Number(raw) : key === 'invertTilt' ? raw === 'true' : raw;
+  const value = key === 'tiltRange' ? Number(raw) : raw === 'true' ? true : raw === 'false' ? false : raw;
   settings = { ...settings, [key]: value } as ControlSettings;
   saveSettings(settings);
   controls.applySettings(settings);
