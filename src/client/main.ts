@@ -91,6 +91,19 @@ requestAnimationFrame(function frame(now) {
   requestAnimationFrame(frame);
 });
 
+// --- Home-screen install hint ---------------------------------------------
+
+/** True when launched from a home-screen icon (fullscreen, no Safari bars). */
+function isInstalled(): boolean {
+  return (
+    (navigator as { standalone?: boolean }).standalone === true ||
+    matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches
+  );
+}
+
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent));
+$('install-hint').hidden = !(isIOS && !isInstalled());
+
 // --- Settings menu ---------------------------------------------------------
 
 const settingsEl = $('settings');
