@@ -38,13 +38,16 @@ Trade-off to accept: iOS Safari has no vibration API, so haptics wait until the 
 ## 3. Architecture
 
 ```
-/packages
+/src
   /sim        pure physics + race rules (no DOM, no time, no randomness except seeded)
   /client     rendering, touch controls, audio, HUD, menus
   /server     (later) authoritative multiplayer server
-/tracks       track data (JSON)
-/cars         car setups (JSON)
+/tracks       (later) track data (JSON)
+/cars         (later) car setups (JSON)
 ```
+
+A single package for now; `tsconfig.sim.json` type-checks `src/sim` without DOM types so it stays portable.
+It can be split into workspaces when the server arrives.
 
 Rules that keep multiplayer and replays possible from day one:
 
@@ -138,7 +141,7 @@ Each phase ends with something playable on the iPhone.
 
 | Phase | Goal | Milestone |
 |---|---|---|
-| **0. Foundations** (about 1 week) | Vite/TS monorepo, sim/client split, fixed-timestep loop, auto-deploy to a URL, touch controls on an empty canvas. | Open the URL on iPhone, see the wheel and pedals respond to multi-touch. |
+| **0. Foundations** (done: placeholder car, see README) | Vite/TS monorepo, sim/client split, fixed-timestep loop, auto-deploy to a URL, touch controls on an empty canvas. | Open the URL on iPhone, see the wheel and pedals respond to multi-touch. |
 | **1. A car that drives** | Chassis, tire model, engine, gearbox, brakes, swipe shifting, engine sound, debug overlay, first physics tests. | Drive on an open test pad; oversteer, understeer and wheelspin feel right. |
 | **2. Track and laps** | Track format and one fictional circuit, surfaces and kerbs, walls, lap/sector timing, best-lap ghost, replays from input logs. | Set lap times and race your own ghost. |
 | **3. Race strategy** | Fuel burn and mass, tire temperature and wear, compounds, pit lane, pit stop menu, race setup screen. | A 20-lap race where fuel and tires force a real strategy choice. |

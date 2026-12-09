@@ -1,0 +1,10 @@
+{
+  "name": "Simracing",
+  "short_name": "Simracing",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#1d2024",
+  "theme_color": "#1d2024",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }]
+}
