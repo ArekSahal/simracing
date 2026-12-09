@@ -13,7 +13,7 @@ export const CAR = {
   cgHeight: 0.45,
   trackWidth: 1.6,
   /** Share of lateral load transfer taken by the front axle (higher = more understeer). */
-  rollStiffnessFront: 0.55,
+  rollStiffnessFront: 0.6,
   length: 4.5,
   width: 1.9,
 
@@ -21,6 +21,8 @@ export const CAR = {
   wheelInertia: 1.1,
   /** Tire peak friction coefficient and its fall-off with load. */
   mu: 1.3,
+  /** Wider rear tires: extra grip on the driven axle, which keeps the car stable at the limit. */
+  rearGrip: 1.06,
   nominalLoad: 3200,
   loadSensitivity: 0.12,
   /** Slip at the grip peak. */

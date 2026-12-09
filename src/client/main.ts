@@ -1,5 +1,6 @@
 import './style.css';
-import { CAR, SIM_DT, createWorld, stepWorld, type WorldState } from '../sim';
+import { CAR, LAKESIDE, SIM_DT, buildTrack, createWorld, stepWorld, type WorldState } from '../sim';
+import { LapRecorder, formatTime } from './laps';
 import { EngineAudio } from './audio';
 import { TouchControls, requestMotionPermission } from './input/controls';
 import { loadSettings, saveSettings, type ControlSettings } from './input/settings';
@@ -17,7 +18,9 @@ for (const type of ['touchmove', 'gesturestart', 'dblclick', 'contextmenu']) {
 }
 
 let settings = loadSettings();
-const renderer = new Renderer($<HTMLCanvasElement>('world'));
+const track = buildTrack(LAKESIDE);
+const laps = new LapRecorder(track, SIM_DT);
+const renderer = new Renderer($<HTMLCanvasElement>('world'), track);
 const audio = new EngineAudio();
 const shiftFlash = $('shift-flash');
 const controls = new TouchControls(
@@ -40,7 +43,7 @@ const controls = new TouchControls(
   },
 );
 
-let prev: WorldState = createWorld();
+let prev: WorldState = createWorld(track);
 let curr: WorldState = prev;
 let paused = true;
 
@@ -53,7 +56,20 @@ const hud = {
   brake: $('in-brake'),
   steer: $('in-steer'),
   debug: $('debug'),
+  lapNo: $('lap-no'),
+  lapTime: $('lap-time'),
+  lapDelta: $('lap-delta'),
+  lapLast: $('lap-last'),
+  lapBest: $('lap-best'),
+  sectors: [...document.querySelectorAll<HTMLElement>('#sectors i')],
 };
+
+/** Sector box color: purple = best ever, green = better than the best lap's sector, yellow = slower. */
+function sectorClass(time: number, best: number): string {
+  if (time < 0) return '';
+  if (best < 0 || time <= best + 1e-9) return 'purple';
+  return time < best + 0.15 ? 'green' : 'yellow';
+}
 
 let lastFrame = performance.now();
 let fps = 0;
@@ -61,7 +77,8 @@ let fps = 0;
 const stepper = new FixedStepper(SIM_DT, {
   tick() {
     prev = curr;
-    curr = stepWorld(curr, [controls.takeInput()]);
+    curr = stepWorld(curr, [controls.takeInput()], track);
+    laps.onTick(curr.cars[0], curr.tick);
   },
   render(alpha) {
     const now = performance.now();
@@ -71,7 +88,30 @@ const stepper = new FixedStepper(SIM_DT, {
     controls.update(dt);
 
     const car = lerpCar(prev.cars[0], curr.cars[0], alpha);
-    renderer.draw(car, { camera: settings.camera, telemetry: settings.telemetry });
+    const t = curr.cars[0].timing;
+    const lapSeconds = t.lapStartTick >= 0 ? (curr.tick - t.lapStartTick) * SIM_DT : -1;
+    renderer.draw(car, {
+      camera: settings.camera,
+      telemetry: settings.telemetry,
+      ghost: settings.ghost ? laps.ghostAt(lapSeconds) : null,
+      paddles: settings.shifting === 'paddles',
+    });
+
+    hud.lapNo.textContent = t.lapStartTick < 0 ? 'OUT LAP' : `LAP ${t.laps + 1}${t.invalid ? ' · INVALID' : ''}`;
+    hud.lapNo.classList.toggle('invalid', t.invalid);
+    hud.lapTime.textContent = formatTime(lapSeconds);
+    const delta = t.invalid ? null : laps.delta(t.s, lapSeconds);
+    hud.lapDelta.textContent = delta === null ? '' : `${delta >= 0 ? '+' : '−'}${Math.abs(delta).toFixed(2)}`;
+    hud.lapDelta.className = delta === null ? '' : delta < 0 ? 'faster' : 'slower';
+    hud.lapLast.textContent = t.lastLap < 0 ? '' : `Last ${formatTime(t.lastLap)}${t.lastLapValid ? '' : ' ✗'}`;
+    hud.lapBest.textContent = t.bestLap < 0 ? '' : `Best ${formatTime(t.bestLap)}`;
+    hud.sectors.forEach((el, i) => {
+      // Sectors done this lap; otherwise show the last lap's.
+      const doneNow = i < t.sectorTimes.length;
+      const time = doneNow ? t.sectorTimes[i] : t.lapStartTick >= 0 && t.sector === i ? -1 : (t.lastSectors[i] ?? -1);
+      el.className = sectorClass(time, t.bestSectors[i]);
+      el.classList.toggle('current', t.lapStartTick >= 0 && t.sector === i);
+    });
     audio.update(car.rpm, paused ? 0 : controls.throttle, car.limiter);
 
     const rpmFrac = car.rpm / CAR.maxRpm;
@@ -138,6 +178,17 @@ settingsEl.addEventListener('click', async (e) => {
     setTimeout(renderSettings, 500);
   }
   setSetting(seg.dataset.key as keyof ControlSettings, b.dataset.value ?? '');
+});
+
+$('reset-car').addEventListener('click', () => {
+  controls.requestReset();
+  settingsEl.hidden = true;
+  paused = false;
+});
+
+$('clear-ghost').addEventListener('click', () => {
+  laps.clearGhost();
+  renderSettings();
 });
 
 $('recenter').addEventListener('click', () => {

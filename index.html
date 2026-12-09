@@ -27,6 +27,13 @@
     </div>
     <div id="shift-flash"></div>
     <div id="steer-bar"><i id="in-steer"></i></div>
+    <div id="lap-panel">
+      <div id="lap-no">OUT LAP</div>
+      <div><span id="lap-time">-:--.---</span> <span id="lap-delta"></span></div>
+      <div id="sectors"><i></i><i></i><i></i></div>
+      <div id="lap-last"></div>
+      <div id="lap-best"></div>
+    </div>
     <div id="inputs">
       <div class="bar"><i id="in-brake"></i></div>
       <div class="bar"><i id="in-throttle"></i></div>
@@ -86,13 +93,19 @@
           <button data-value="chase">Follow car</button><button data-value="fixed">Fixed (north up)</button>
         </div>
       </div>
+      <div class="row"><span>Best-lap ghost</span>
+        <div class="seg" data-key="ghost">
+          <button data-value="true">Shown</button><button data-value="false">Hidden</button>
+        </div>
+        <button id="clear-ghost" class="action small">Clear</button>
+      </div>
       <div class="row"><span>Tire telemetry</span>
         <div class="seg" data-key="telemetry">
           <button data-value="false">Hidden</button><button data-value="true">Shown</button>
         </div>
       </div>
       <p id="tilt-warning" hidden>No motion data yet. Allow motion access when asked, or tilt the phone a little.</p>
-      <button id="resume" class="action">Resume</button>
+      <div class="buttons"><button id="reset-car" class="action">Reset car to track</button><button id="resume" class="action">Resume</button></div>
     </div>
     <div id="rotate" class="overlay"><h1>↻</h1><p>Turn your phone sideways</p></div>
 

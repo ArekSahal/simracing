@@ -1,4 +1,6 @@
-import { CAR, wheelPositions, type CarState } from '../sim';
+import { CAR, wheelPositions, type CarState, type Track } from '../sim';
+import type { Pose } from './laps';
+import { buildShapes, drawTrack, type TrackShapes } from './trackdraw';
 
 const GRID = 10;
 const TIRE_LEN = 0.66;
@@ -34,6 +36,9 @@ function worldWheel(car: CarState, i: number): [number, number] {
 export interface DrawOptions {
   camera: 'chase' | 'fixed';
   telemetry: boolean;
+  ghost?: Pose | null;
+  /** Leave room at the top right for the paddles. */
+  paddles?: boolean;
 }
 
 export class Renderer {
@@ -45,8 +50,23 @@ export class Renderer {
   private skidHead = 0;
   private skidCount = 0;
   private lastWheel: ([number, number] | null)[] = [null, null, null, null];
+  private shapes: TrackShapes | null = null;
+  private minimap: Path2D | null = null;
 
-  constructor(private readonly canvas: HTMLCanvasElement) {
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    private readonly track: Track | null = null,
+  ) {
+    if (track) {
+      this.shapes = buildShapes(track);
+      this.minimap = new Path2D();
+      for (let i = 0; i <= track.n; i += 4) {
+        const j = i % track.n;
+        if (i === 0) this.minimap.moveTo(track.px[j], track.py[j]);
+        else this.minimap.lineTo(track.px[j], track.py[j]);
+      }
+      this.minimap.closePath();
+    }
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Canvas 2D not available');
     this.ctx = ctx;
@@ -95,7 +115,7 @@ export class Renderer {
     // Zoom out a little with speed so there is more to see ahead.
     const scale = Math.max(4, Math.min(w, h) / 40 - car.speed * 0.04);
 
-    ctx.fillStyle = '#2b2f33';
+    ctx.fillStyle = this.track ? '#3d6b3a' : '#2b2f33';
     ctx.fillRect(0, 0, w, h);
 
     ctx.save();
@@ -108,7 +128,8 @@ export class Renderer {
     const reach = chase ? Math.hypot(w, h) / scale + GRID : 0;
     const halfW = chase ? reach : w / 2 / scale + GRID;
     const halfH = chase ? reach : h / 2 / scale + GRID;
-    ctx.strokeStyle = '#3a4046';
+    if (this.track && this.shapes) drawTrack(ctx, this.track, this.shapes, scale);
+    ctx.strokeStyle = this.track ? 'rgba(0,0,0,0)' : '#3a4046';
     ctx.lineWidth = 1 / scale;
     ctx.beginPath();
     for (let gx = Math.floor((car.x - halfW) / GRID) * GRID; gx <= car.x + halfW; gx += GRID) {
@@ -135,8 +156,18 @@ export class Renderer {
       ctx.stroke();
     }
 
+    if (opts.ghost) {
+      const g = opts.ghost;
+      ctx.save();
+      ctx.translate(g.x, g.y);
+      ctx.rotate(g.heading);
+      ctx.fillStyle = 'rgba(120,200,255,0.35)';
+      ctx.fillRect(-CAR.length / 2, -CAR.width / 2, CAR.length, CAR.width);
+      ctx.restore();
+    }
+
     ctx.fillStyle = '#f28c28';
-    for (const [cx, cy] of CONES) {
+    for (const [cx, cy] of this.track ? [] : CONES) {
       if (Math.abs(cx - car.x) > halfW || Math.abs(cy - car.y) > halfH) continue;
       ctx.beginPath();
       ctx.arc(cx, cy, 0.35, 0, Math.PI * 2);
@@ -165,6 +196,35 @@ export class Renderer {
     ctx.restore();
 
     if (opts.telemetry) this.drawTelemetry(car);
+    if (this.track) this.drawMinimap(car, opts);
+  }
+
+  /** Small track outline at the top right with the car (and ghost) on it. */
+  private drawMinimap(car: CarState, opts: DrawOptions): void {
+    if (!this.shapes || !this.minimap) return;
+    const { ctx, w, h } = this;
+    const b = this.shapes.bounds;
+    const size = Math.min(120, h * 0.28);
+    const pad = 6;
+    const k = (size - pad * 2) / Math.max(b.maxX - b.minX, b.maxY - b.minY);
+    const x0 = w - size - 40;
+    const y0 = opts.paddles ? h * 0.32 : h * 0.15;
+    ctx.save();
+    ctx.translate(x0 + pad, y0 + pad);
+    ctx.scale(k, k);
+    ctx.translate(-b.minX, -b.minY);
+    ctx.strokeStyle = 'rgba(255,255,255,.55)';
+    ctx.lineWidth = 3 / k;
+    ctx.stroke(this.minimap);
+    const dot = (x: number, y: number, color: string) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x, y, 4.5 / k, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    if (opts.ghost) dot(opts.ghost.x, opts.ghost.y, 'rgba(120,200,255,.9)');
+    dot(car.x, car.y, '#ff4a3d');
+    ctx.restore();
   }
 
   /** Per-wheel load, slip and grip use, laid out like the car seen from above. */
@@ -173,7 +233,7 @@ export class Renderer {
     const box = Math.min(110, h * 0.25);
     // Clear of the notch / rounded corner on the left in landscape.
     const x0 = 56;
-    const y0 = h * 0.16;
+    const y0 = h * 0.36;
     ctx.save();
     ctx.font = `${Math.round(box * 0.12)}px -apple-system, system-ui, sans-serif`;
     ctx.textBaseline = 'top';

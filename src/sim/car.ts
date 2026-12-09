@@ -1,6 +1,7 @@
 import { CAR } from './params';
 import { peakForce, tireForce } from './tire';
-import { FL, FR, RL, RR, type CarInput, type CarState, type WheelState } from './types';
+import type { SurfaceProps } from './track';
+import { FL, FR, RL, RR, type CarInput, type CarState, type LapTiming, type WheelState } from './types';
 
 /**
  * Four-wheel top-down car: a 2D rigid body (x, y, heading, velocity, yaw rate)
@@ -50,6 +51,23 @@ function wheelRpm(car: CarState, gear: number): number {
   return omega * overallRatio(gear) * RPM_PER_RADS;
 }
 
+export function newTiming(): LapTiming {
+  return {
+    s: 0,
+    lapStartTick: -1,
+    sectorStartTick: -1,
+    sector: 0,
+    sectorTimes: [],
+    laps: 0,
+    lastLap: -1,
+    lastLapValid: false,
+    lastSectors: [],
+    bestLap: -1,
+    bestSectors: [-1, -1, -1],
+    invalid: false,
+  };
+}
+
 function newWheel(): WheelState {
   return { omega: 0, load: 0, slipRatio: 0, slipAngle: 0, slip: 0, aid: 1 };
 }
@@ -71,6 +89,8 @@ export function createCar(x = 0, y = 0, heading = 0): CarState {
     limiter: false,
     accelLong: 0,
     accelLat: 0,
+    trackIdx: -1,
+    timing: newTiming(),
   };
   const loads = staticLoads();
   car.wheels.forEach((w, i) => (w.load = loads[i]));
@@ -112,7 +132,24 @@ function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
 }
 
-export function stepCar(car: CarState, input: CarInput, dt: number): CarState {
+const ASPHALT: SurfaceProps = { grip: 1, drag: 0 };
+
+/** World positions of the four tire contact patches. */
+export function wheelWorldPositions(car: CarState): [number, number][] {
+  const c = Math.cos(car.heading);
+  const s = Math.sin(car.heading);
+  return WHEEL_POS.map(([px, py]) => [car.x + px * c - py * s, car.y + px * s + py * c]);
+}
+
+/**
+ * Advance one car by dt. `surfaces[i]` is what wheel i is on (asphalt if omitted).
+ */
+export function stepCar(
+  car: CarState,
+  input: CarInput,
+  dt: number,
+  surfaces: readonly SurfaceProps[] = [ASPHALT, ASPHALT, ASPHALT, ASPHALT],
+): CarState {
   const aids = input.aids ?? true;
   const cos = Math.cos(car.heading);
   const sin = Math.sin(car.heading);
@@ -168,11 +205,15 @@ export function stepCar(car: CarState, input: CarInput, dt: number): CarState {
   let throttle = clamp(input.throttle, 0, 1);
   const brake = clamp(input.brake, 0, 1);
 
-  // Traction control: trim throttle when the rear tires spin past their peak.
-  const rearSlip = Math.max(car.wheels[RL].slipRatio, car.wheels[RR].slipRatio);
+  // Traction control: trim throttle when the rear tires spin past their peak,
+  // or (stability control) when they are already sliding sideways and power
+  // would push them further.
+  const rearSpin = Math.max(car.wheels[RL].slipRatio, car.wheels[RR].slipRatio);
+  const rearSlide = Math.max(car.wheels[RL].slip, car.wheels[RR].slip);
+  const overLimit = rearSpin > CAR.peakSlipRatio * CAR.tcSlip || rearSlide > 1.05;
   let tc = (car.wheels[RL].aid + car.wheels[RR].aid) / 2;
   if (aids) {
-    tc = rearSlip > CAR.peakSlipRatio * CAR.tcSlip ? Math.max(0, tc - 12 * dt) : Math.min(1, tc + 4 * dt);
+    tc = overLimit ? Math.max(0, tc - 12 * dt) : Math.min(1, tc + 4 * dt);
     throttle *= tc;
   } else {
     tc = 1;
@@ -189,7 +230,12 @@ export function stepCar(car: CarState, input: CarInput, dt: number): CarState {
   let crankTorque = 0;
   if (!shifting) {
     const drive = limiter ? 0 : throttle * engineTorque(rpm);
-    const engineBrake = clutchSlipping ? 0 : (1 - throttle) * (CAR.engineBrakeBase + CAR.engineBrakePerRpm * rpm);
+    // With aids, engine braking is eased off too while the rears slide (like
+    // an engine drag-torque control), so lifting mid-corner doesn't spin the car.
+    const dragScale = aids && rearSlide > 1 ? tc : 1;
+    const engineBrake = clutchSlipping
+      ? 0
+      : (1 - throttle) * (CAR.engineBrakeBase + CAR.engineBrakePerRpm * rpm) * dragScale;
     crankTorque = drive - engineBrake;
   }
   const axleTorque = crankTorque * ratio * CAR.drivetrainEfficiency;
@@ -217,7 +263,8 @@ export function stepCar(car: CarState, input: CarInput, dt: number): CarState {
     const vLat = -wu * sd + wv * cd;
     const denom = Math.max(Math.abs(vLong), LOW_SPEED);
 
-    const peak = peakForce(loads[i]);
+    const surface = surfaces[i];
+    const peak = peakForce(loads[i], surface.grip * (front ? 1 : CAR.rearGrip));
     const slipAngle = Math.atan2(vLat, denom);
     const R = CAR.wheelRadius;
 
@@ -257,7 +304,8 @@ export function stepCar(car: CarState, input: CarInput, dt: number): CarState {
     const f = tireForce(slipRatio, slipAngle, peak);
 
     // Rolling resistance, faded in so the car can come to a clean stop.
-    const roll = -Math.sign(vLong) * CAR.rollingResistance * loads[i] * Math.min(1, Math.abs(vLong) / 0.5);
+    const roll =
+      -Math.sign(vLong) * (CAR.rollingResistance + surface.drag) * loads[i] * Math.min(1, Math.abs(vLong) / 0.5);
     const fxW = f.fx + roll;
     const fyW = f.fy;
 
@@ -303,5 +351,7 @@ export function stepCar(car: CarState, input: CarInput, dt: number): CarState {
     limiter,
     accelLong: car.accelLong + (ax - car.accelLong) * k,
     accelLat: car.accelLat + (ay - car.accelLat) * k,
+    trackIdx: car.trackIdx,
+    timing: car.timing,
   };
 }
