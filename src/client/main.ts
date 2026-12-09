@@ -68,7 +68,7 @@ const stepper = new FixedStepper(SIM_DT, {
     controls.update(dt);
 
     const car = lerpCar(prev.cars[0], curr.cars[0], alpha);
-    renderer.draw(car);
+    renderer.draw(car, settings.camera);
     audio.update(car.rpm, paused ? 0 : controls.throttle);
 
     const rpmFrac = car.rpm / CAR_PARAMS.maxRpm;

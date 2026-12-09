@@ -46,7 +46,7 @@
       <p>Tap to start</p>
       <p>Left thumb: put it down anywhere and slide sideways to steer.</p>
       <p>Right thumb: slide up for gas, down for brake.</p>
-      <p>Paddles in the top corners shift gears. ⚙ changes controls.</p>
+      <p>Gears shift automatically. ⚙ switches to manual (flick the right thumb sideways) and other options.</p>
       <div id="install-hint" hidden>
         <b>Want fullscreen?</b> Tap Share <span class="share-icon" aria-hidden="true"></span> in Safari, then
         <b>Add to Home Screen</b>, and open the game from the new icon.
@@ -73,7 +73,12 @@
       <div class="row tilt-only"><span></span><button id="recenter" class="action">Set current angle as straight</button></div>
       <div class="row"><span>Shifting</span>
         <div class="seg" data-key="shifting">
-          <button data-value="paddles">Paddles</button><button data-value="auto">Automatic</button>
+          <button data-value="auto">Automatic</button><button data-value="swipe">Flick pedal thumb</button><button data-value="paddles">Paddles</button>
+        </div>
+      </div>
+      <div class="row"><span>Camera</span>
+        <div class="seg" data-key="camera">
+          <button data-value="chase">Follow car</button><button data-value="fixed">Fixed (north up)</button>
         </div>
       </div>
       <p id="tilt-warning" hidden>No motion data yet. Allow motion access when asked, or tilt the phone a little.</p>

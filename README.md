@@ -10,7 +10,8 @@ On iPhone, open it in Safari, then Share > Add to Home Screen, and launch it fro
 Controls (change them with ⚙ in game; choices are saved on the phone):
 - Steering: put your left thumb down anywhere on the left half and slide sideways. Or switch to tilt steering.
 - Gas and brake: put your right thumb down anywhere on the right half, slide up for gas, down for brake.
-- Shifting: paddles in the top corners (left = down, right = up), or automatic.
+- Shifting: automatic by default. Manual: while pressing the pedal, flick the right thumb right to shift up, left to shift down (or use paddle buttons).
+- Camera: follows the car so it always points up the screen, or a fixed north-up view.
 
 ## Develop
 
