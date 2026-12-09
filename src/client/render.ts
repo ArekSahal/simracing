@@ -1,0 +1,87 @@
+import type { CarState } from '../sim';
+
+const CAR_LENGTH = 4.6;
+const CAR_WIDTH = 1.9;
+const GRID = 10;
+
+/** Fixed scatter of cones (seeded) so motion and rotation are easy to read on the empty test pad. */
+const CONES: [number, number][] = (() => {
+  let s = 12345;
+  const rnd = () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648);
+  return Array.from({ length: 400 }, () => [(rnd() - 0.5) * 1200, (rnd() - 0.5) * 1200] as [number, number]);
+})();
+
+export function lerpCar(a: CarState, b: CarState, t: number): CarState {
+  const lerp = (x: number, y: number) => x + (y - x) * t;
+  return { ...b, x: lerp(a.x, b.x), y: lerp(a.y, b.y), heading: lerp(a.heading, b.heading) };
+}
+
+export class Renderer {
+  private ctx: CanvasRenderingContext2D;
+  private w = 0;
+  private h = 0;
+
+  constructor(private readonly canvas: HTMLCanvasElement) {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas 2D not available');
+    this.ctx = ctx;
+    this.resize();
+    addEventListener('resize', () => this.resize());
+  }
+
+  private resize(): void {
+    const dpr = Math.min(devicePixelRatio || 1, 3);
+    this.w = this.canvas.clientWidth;
+    this.h = this.canvas.clientHeight;
+    this.canvas.width = Math.round(this.w * dpr);
+    this.canvas.height = Math.round(this.h * dpr);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  draw(car: CarState): void {
+    const { ctx, w, h } = this;
+    // Zoom out a little with speed so there is more to see ahead.
+    const scale = Math.max(4, Math.min(w, h) / 40 - car.speed * 0.04);
+
+    ctx.fillStyle = '#2b2f33';
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.save();
+    ctx.translate(w / 2, h / 2);
+    ctx.scale(scale, scale);
+    ctx.translate(-car.x, -car.y);
+
+    // Grid
+    const halfW = w / 2 / scale + GRID;
+    const halfH = h / 2 / scale + GRID;
+    ctx.strokeStyle = '#3a4046';
+    ctx.lineWidth = 1 / scale;
+    ctx.beginPath();
+    for (let gx = Math.floor((car.x - halfW) / GRID) * GRID; gx <= car.x + halfW; gx += GRID) {
+      ctx.moveTo(gx, car.y - halfH);
+      ctx.lineTo(gx, car.y + halfH);
+    }
+    for (let gy = Math.floor((car.y - halfH) / GRID) * GRID; gy <= car.y + halfH; gy += GRID) {
+      ctx.moveTo(car.x - halfW, gy);
+      ctx.lineTo(car.x + halfW, gy);
+    }
+    ctx.stroke();
+
+    ctx.fillStyle = '#f28c28';
+    for (const [cx, cy] of CONES) {
+      if (Math.abs(cx - car.x) > halfW || Math.abs(cy - car.y) > halfH) continue;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 0.35, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Car
+    ctx.translate(car.x, car.y);
+    ctx.rotate(car.heading);
+    ctx.fillStyle = '#e8e8e8';
+    ctx.fillRect(-CAR_LENGTH / 2, -CAR_WIDTH / 2, CAR_LENGTH, CAR_WIDTH);
+    ctx.fillStyle = '#d33';
+    ctx.fillRect(CAR_LENGTH / 2 - 0.6, -CAR_WIDTH / 2, 0.6, CAR_WIDTH);
+    ctx.restore();
+  }
+}

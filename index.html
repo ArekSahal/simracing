@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#1d2024" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icon.png" />
+    <title>Simracing</title>
+  </head>
+  <body>
+    <canvas id="world"></canvas>
+
+    <div id="hud">
+      <div id="shift-lights"><i></i><i></i><i></i><i></i><i></i></div>
+      <div id="rpm"><div id="rpm-fill"></div></div>
+      <div id="readout"><span id="gear">1</span><span id="speed">0</span></div>
+    </div>
+    <div id="shift-flash"></div>
+    <div id="steer-bar"><i id="in-steer"></i></div>
+    <div id="inputs">
+      <div class="bar"><i id="in-brake"></i></div>
+      <div class="bar"><i id="in-throttle"></i></div>
+    </div>
+    <div id="debug"></div>
+
+    <div id="wheel" class="control"></div>
+    <div id="brake" class="control pedal">BRAKE</div>
+    <div id="gas" class="control pedal">GAS</div>
+
+    <div id="start" class="overlay">
+      <h1>Simracing</h1>
+      <p>Tap to start</p>
+      <p>Turn the wheel on the left. Press higher on a pedal to press harder.</p>
+      <p>Flick the gas to shift up, flick the brake to shift down.</p>
+    </div>
+    <div id="rotate" class="overlay"><h1>↻</h1><p>Turn your phone sideways</p></div>
+
+    <script type="module" src="./src/client/main.ts"></script>
+  </body>
+</html>

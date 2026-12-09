@@ -1,0 +1,9 @@
+{
+  "//": "The sim must run in the browser, in tests and on a future server: no DOM, no timers.",
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    "types": []
+  },
+  "include": ["src/sim"]
+}
