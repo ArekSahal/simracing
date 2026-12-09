@@ -1,3 +1,5 @@
 export * from './types';
 export * from './world';
-export { CAR_PARAMS, createCar } from './car';
+export { CAR } from './params';
+export { autoShiftDecision, createCar, engineTorque, overallRatio, wheelPositions } from './car';
+export { gripCurve, peakForce, tireForce } from './tire';

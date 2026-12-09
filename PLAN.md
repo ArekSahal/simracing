@@ -142,7 +142,7 @@ Each phase ends with something playable on the iPhone.
 | Phase | Goal | Milestone |
 |---|---|---|
 | **0. Foundations** (done: placeholder car, see README) | Vite/TS monorepo, sim/client split, fixed-timestep loop, auto-deploy to a URL, touch controls on an empty canvas. | Open the URL on iPhone, see the wheel and pedals respond to multi-touch. |
-| **1. A car that drives** | Chassis, tire model, engine, gearbox, brakes, swipe shifting, engine sound, debug overlay, first physics tests. | Drive on an open test pad; oversteer, understeer and wheelspin feel right. |
+| **1. A car that drives** (done) | Chassis, tire model, engine, gearbox, brakes, swipe shifting, engine sound, debug overlay, first physics tests. | Drive on an open test pad; oversteer, understeer and wheelspin feel right. |
 | **2. Track and laps** | Track format and one fictional circuit, surfaces and kerbs, walls, lap/sector timing, best-lap ghost, replays from input logs. | Set lap times and race your own ghost. |
 | **3. Race strategy** | Fuel burn and mass, tire temperature and wear, compounds, pit lane, pit stop menu, race setup screen. | A 20-lap race where fuel and tires force a real strategy choice. |
 | **4. Opponents and slipstream** | Wake/slipstream model, simple AI that follows a racing line, car-to-car collisions. | Draft past an AI car on the straight. |
@@ -160,6 +160,9 @@ Each phase ends with something playable on the iPhone.
 - **Multiplayer latency** over mobile networks. Mitigation: the prediction/reconciliation design above, and the sim never depends on wall-clock time.
 
 ## 9. Decisions needed
+
+Defaults taken for phase 1 (change any time): GT-style rear-drive car (`src/sim/params.ts`), driving aids on by default with an "Off (sim)" setting, and a made-up track for phase 2.
+
 
 1. ~~Web/TypeScript or native Swift~~ **Decided (2026-12-09): web/TypeScript.**
 2. **What kind of car** first: GT-style rear-drive car (recommended, forgiving and realistic), open-wheel formula car, or a road car.

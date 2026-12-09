@@ -11,6 +11,8 @@ Controls (change them with ⚙ in game; choices are saved on the phone):
 - Steering: put your left thumb down anywhere on the left half and slide sideways. Or switch to tilt steering.
 - Gas and brake: put your right thumb down anywhere on the right half, slide up for gas, down for brake.
 - Shifting: automatic by default. Manual: while pressing the pedal, flick the right thumb right to shift up, left to shift down (or use paddle buttons).
+- Driving aids (ABS, traction control, steering help) are on by default; turn them off in ⚙ for full sim.
+- Tire telemetry (⚙): per-wheel load, slip and grip use. Tires on the car turn amber at the limit and red when sliding.
 - Camera: follows the car so it always points up the screen, or a fixed north-up view.
 
 ## Develop
@@ -22,5 +24,5 @@ npm test        # headless sim and input tests
 npm run build   # typecheck + production build into dist/
 ```
 
-`src/sim` is the physics and race rules. It must stay free of DOM and timers (enforced by `tsconfig.sim.json`)
+`src/sim` is the physics and race rules (car parameters in `src/sim/params.ts`, tire model in `src/sim/tire.ts`, car step in `src/sim/car.ts`). It must stay free of DOM and timers (enforced by `tsconfig.sim.json`)
 so the same code can run in tests and on a future multiplayer server. `src/client` is rendering, touch input and audio.
