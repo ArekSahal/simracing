@@ -5,7 +5,7 @@ Top-down sim racing game for iPhone, built as a TypeScript web app. See [PLAN.md
 ## Play
 
 Merges to `main` deploy to GitHub Pages: https://areksahal.github.io/simracing/
-On iPhone, open it in Safari, turn the phone sideways, and use Share > Add to Home Screen for full screen.
+On iPhone, open it in Safari, then Share > Add to Home Screen, and launch it from the new icon: it then runs fullscreen with no browser bars. Turn the phone sideways.
 
 Controls (change them with ⚙ in game; choices are saved on the phone):
 - Steering: put your left thumb down anywhere on the left half and slide sideways. Or switch to tilt steering.

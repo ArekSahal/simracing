@@ -8,7 +8,10 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="theme-color" content="#1d2024" />
     <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="./icon.png" />
+    <meta name="apple-mobile-web-app-title" content="Simracing" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
     <title>Simracing</title>
   </head>
   <body>
@@ -44,6 +47,10 @@
       <p>Left thumb: put it down anywhere and slide sideways to steer.</p>
       <p>Right thumb: slide up for gas, down for brake.</p>
       <p>Paddles in the top corners shift gears. ⚙ changes controls.</p>
+      <div id="install-hint" hidden>
+        <b>Want fullscreen?</b> Tap Share <span class="share-icon" aria-hidden="true"></span> in Safari, then
+        <b>Add to Home Screen</b>, and open the game from the new icon.
+      </div>
     </div>
 
     <div id="settings" class="overlay" hidden>
