@@ -10,6 +10,8 @@ export interface ControlSettings {
   aids: boolean;
   telemetry: boolean;
   ghost: boolean;
+  /** Driving line on the track, colored by whether to accelerate, lift or brake. */
+  racingLine: boolean;
   /** Tilt angle in degrees that gives full steering lock. */
   tiltRange: number;
   invertTilt: boolean;
@@ -22,6 +24,7 @@ export const DEFAULT_SETTINGS: ControlSettings = {
   aids: true,
   telemetry: false,
   ghost: true,
+  racingLine: true,
   tiltRange: 30,
   invertTilt: false,
 };
