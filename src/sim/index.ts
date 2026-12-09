@@ -12,6 +12,8 @@ export {
   wheelWorldPositions,
 } from './car';
 export { gripCurve, peakForce, tireForce } from './tire';
-export { SURFACES, buildTrack, gridPosition, inPitLane, inPitWindow, locate, surfaceAt, wallAt } from './track';
+export { PIT_BOX_SPACING, SURFACES, boxS, buildTrack, gridPosition, inPitLane, inPitWindow, locate, pitLineD, surfaceAt, wallAt } from './track';
+export { AI_LEVELS, AiDriver, fieldSkills, racingLine } from './ai';
+export type { AiLevel, AiSkill, RacingLine } from './ai';
 export type { PitLane, Surface, SurfaceProps, Track, TrackDef, TrackPos } from './track';
 export { LAKESIDE } from './tracks/lakeside';

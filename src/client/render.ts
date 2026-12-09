@@ -33,12 +33,44 @@ function worldWheel(car: CarState, i: number): [number, number] {
   return [car.x + px * c - py * s, car.y + px * s + py * c];
 }
 
+/** Another car on track: its state and body color. */
+export interface Rival {
+  car: CarState;
+  color: string;
+}
+
 export interface DrawOptions {
   camera: 'chase' | 'fixed';
+  /** Opponents to draw, and to show on the minimap. */
+  rivals?: Rival[];
   telemetry: boolean;
   ghost?: Pose | null;
   /** Leave room at the top right for the paddles. */
   paddles?: boolean;
+}
+
+/** Car body, then tires: the player's colored by how hard they work, rivals' plain. */
+function drawCar(ctx: CanvasRenderingContext2D, car: CarState, body: string, detailed: boolean): void {
+  ctx.save();
+  ctx.translate(car.x, car.y);
+  ctx.rotate(car.heading);
+  const L = CAR.length;
+  const W = CAR.width;
+  wheelPositions().forEach(([px, py], i) => {
+    ctx.save();
+    ctx.translate(px, py);
+    if (i < 2) ctx.rotate(car.steerAngle);
+    ctx.fillStyle = detailed ? tireColor(car.wheels[i].slip) : '#1b1b1b';
+    ctx.fillRect(-TIRE_LEN / 2, -TIRE_WIDTH / 2 - 0.02, TIRE_LEN, TIRE_WIDTH);
+    ctx.restore();
+  });
+  ctx.fillStyle = body;
+  ctx.fillRect(-L / 2 + 0.1, -W / 2 + 0.12, L - 0.2, W - 0.24);
+  ctx.fillStyle = detailed ? '#d33' : 'rgba(0,0,0,.35)';
+  ctx.fillRect(L / 2 - 0.7, -W / 2 + 0.12, 0.6, W - 0.24);
+  ctx.fillStyle = '#2a2e33';
+  ctx.fillRect(-0.2, -W / 2 + 0.3, 1.1, W - 0.6);
+  ctx.restore();
 }
 
 export class Renderer {
@@ -174,25 +206,11 @@ export class Renderer {
       ctx.fill();
     }
 
-    // Car body, then tires colored by how hard they work.
-    ctx.translate(car.x, car.y);
-    ctx.rotate(car.heading);
-    const L = CAR.length;
-    const W = CAR.width;
-    wheelPositions().forEach(([px, py], i) => {
-      ctx.save();
-      ctx.translate(px, py);
-      if (i < 2) ctx.rotate(car.steerAngle);
-      ctx.fillStyle = tireColor(car.wheels[i].slip);
-      ctx.fillRect(-TIRE_LEN / 2, -TIRE_WIDTH / 2 - 0.02, TIRE_LEN, TIRE_WIDTH);
-      ctx.restore();
-    });
-    ctx.fillStyle = '#e8e8e8';
-    ctx.fillRect(-L / 2 + 0.1, -W / 2 + 0.12, L - 0.2, W - 0.24);
-    ctx.fillStyle = '#d33';
-    ctx.fillRect(L / 2 - 0.7, -W / 2 + 0.12, 0.6, W - 0.24);
-    ctx.fillStyle = '#2a2e33';
-    ctx.fillRect(-0.2, -W / 2 + 0.3, 1.1, W - 0.6);
+    for (const r of opts.rivals ?? []) {
+      if (Math.abs(r.car.x - car.x) > halfW || Math.abs(r.car.y - car.y) > halfH) continue;
+      drawCar(ctx, r.car, r.color, false);
+    }
+    drawCar(ctx, car, '#e8e8e8', true);
     ctx.restore();
 
     if (opts.telemetry) this.drawTelemetry(car);
@@ -223,7 +241,11 @@ export class Renderer {
       ctx.fill();
     };
     if (opts.ghost) dot(opts.ghost.x, opts.ghost.y, 'rgba(120,200,255,.9)');
+    for (const r of opts.rivals ?? []) dot(r.car.x, r.car.y, r.color);
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 1.5 / k;
     dot(car.x, car.y, '#ff4a3d');
+    ctx.stroke();
     ctx.restore();
   }
 

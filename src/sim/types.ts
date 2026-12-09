@@ -50,6 +50,8 @@ export interface Session {
   /** Multipliers on tire wear and fuel use, to make short races need strategy. */
   wear: number;
   fuelUse: number;
+  /** Race start: cars are held on the grid until this tick (lights out). 0 = go at once. */
+  startTick?: number;
 }
 
 export const NEUTRAL_INPUT: CarInput = Object.freeze({
@@ -122,6 +124,10 @@ export interface CarState {
   pit: PitState;
   /** Race finished (race mode). */
   finished: boolean;
+  /** Grid slot, which is also the car's pit box (0 = first box). */
+  slot: number;
+  /** Slipstream strength right now: share of drag removed (0 = clean air). */
+  draft: number;
 }
 
 /** Lap timing, in seconds. -1 means "none yet". */
@@ -150,6 +156,8 @@ export interface LapTiming {
   finishTick: number;
   /** Time penalties added to the race time, seconds. */
   penalty: number;
+  /** Laps completed when the car took the flag, -1 before. */
+  finishLaps: number;
 }
 
 export interface WorldState {

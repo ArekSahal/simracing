@@ -28,6 +28,7 @@
     <div id="shift-flash"></div>
     <div id="steer-bar"><i id="in-steer"></i></div>
     <div id="lap-panel">
+      <div id="race-pos" hidden><b id="pos-no">P1</b><span id="pos-gaps"></span></div>
       <div id="lap-no">OUT LAP</div>
       <div><span id="lap-time">-:--.---</span> <span id="lap-delta"></span></div>
       <div id="sectors"><i></i><i></i><i></i></div>
@@ -52,6 +53,8 @@
       <div><div id="fuel"></div><div id="pit-plan"></div></div>
     </div>
     <div id="pit-banner" hidden></div>
+    <div id="tow" hidden>TOW</div>
+    <div id="lights" hidden><i></i><i></i><i></i><i></i><i></i></div>
     <div id="hint">Left thumb: slide sideways to steer · Right thumb: slide up for gas, down for brake</div>
 
     <div id="start" class="overlay">
@@ -69,6 +72,16 @@
       <div class="row"><span>Starting tires</span>
         <div class="seg" data-setup="compound">
           <button data-value="soft">Soft</button><button data-value="medium">Medium</button><button data-value="hard">Hard</button>
+        </div>
+      </div>
+      <div class="row"><span>Opponents</span>
+        <div class="seg" data-setup="opponents">
+          <button data-value="0">None</button><button data-value="3">3</button><button data-value="5">5</button><button data-value="7">7</button>
+        </div>
+      </div>
+      <div class="row"><span>AI level</span>
+        <div class="seg" data-setup="level">
+          <button data-value="easy">Easy</button><button data-value="medium">Medium</button><button data-value="hard">Hard</button>
         </div>
       </div>
       <div class="row"><span>Starting fuel</span>
@@ -145,7 +158,7 @@
         </div>
       </div>
       <p id="pit-estimate"></p>
-      <p class="small">Take the pit lane on the right before the start line, keep to 60 km/h, and stop in the box.</p>
+      <p class="small">Take the pit lane on the right before the start line, keep to 60 km/h, and stop in your box (the last one when racing opponents).</p>
       <div class="buttons"><button id="pit-done" class="action primary">Done</button></div>
     </div>
     <div id="finish" class="overlay" hidden>

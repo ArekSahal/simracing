@@ -145,7 +145,7 @@ Each phase ends with something playable on the iPhone.
 | **1. A car that drives** (done) | Chassis, tire model, engine, gearbox, brakes, swipe shifting, engine sound, debug overlay, first physics tests. | Drive on an open test pad; oversteer, understeer and wheelspin feel right. |
 | **2. Track and laps** (done) | Track format and one fictional circuit, surfaces and kerbs, walls, lap/sector timing, best-lap ghost, replays from input logs. | Set lap times and race your own ghost. |
 | **3. Race strategy** (done) | Fuel burn and mass, tire temperature and wear, compounds, pit lane, pit stop menu, race setup screen. | A 20-lap race where fuel and tires force a real strategy choice. |
-| **4. Opponents and slipstream** | Wake/slipstream model, simple AI that follows a racing line, car-to-car collisions. | Draft past an AI car on the straight. |
+| **4. Opponents and slipstream** (done) | Wake/slipstream model, simple AI that follows a racing line, car-to-car collisions. | Draft past an AI car on the straight. |
 | **5. Multiplayer** | Node server running the sim, WebSocket protocol, client prediction and reconciliation, lobby/join by code. | Two phones race on the same track. |
 | **6. Polish and App Store** | Capacitor wrap, haptics, visual pass, more tracks and cars, settings, App Store build. | TestFlight build on the phone. |
 

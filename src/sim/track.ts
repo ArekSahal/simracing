@@ -41,9 +41,11 @@ export interface PitLane {
   /** Lane spans this range of lateral offset (right of the track). */
   inner: number;
   outer: number;
-  /** Pit box: lap distance and lateral offset of its center. */
+  /** First pit box: lap distance and lateral offset of its center (the boxes line the outer side). */
   boxS: number;
   boxD: number;
+  /** Lateral offset of the fast lane that runs past the boxes. */
+  laneD: number;
   /** Speed limit, m/s. */
   limit: number;
 }
@@ -231,7 +233,8 @@ export function buildTrack(def: TrackDef): Track {
       inner: half + 3,
       outer: half + 13,
       boxS: def.pit.box,
-      boxD: half + 9,
+      boxD: half + 10,
+      laneD: half + 5.5,
       limit: 60 / 3.6,
     };
     // Move the right-hand wall out past the pit lane along its length.
@@ -317,4 +320,40 @@ export function wallAt(track: Track, pos: TrackPos): number {
 export function gridPosition(track: Track, back: number): { x: number; y: number; heading: number; idx: number } {
   const i = (track.n - Math.round(back / track.step)) % track.n;
   return { x: track.px[i], y: track.py[i], heading: Math.atan2(track.ty[i], track.tx[i]), idx: i };
+}
+
+/** Pit boxes are this far apart down the lane, one per grid slot. */
+export const PIT_BOX_SPACING = 15;
+/** Distance over which a car swings from the fast lane into its box. */
+const BOX_SWING = 12;
+
+/**
+ * Where a car driving through the pit lane should be at lap distance s:
+ * in from the track after the entry line, along the fast lane, into its box
+ * (`box`, a lap distance; null once served) and back out before the exit.
+ * Null outside the pit window.
+ */
+export function pitLineD(track: Track, s: number, box: number | null): number | null {
+  const pit = track.pit;
+  if (!pit || !inPitWindow(pit, track.length, s)) return null;
+  const wrap = (x: number) => (x < 0 ? x + track.length : x);
+  const fromEntry = wrap(s - pit.entry);
+  const toExit = wrap(pit.exit - s);
+  const ramp = Math.min(1, fromEntry / 40, toExit / 80);
+  let d = pit.laneD * ramp;
+  if (box !== null) {
+    let ahead = box - s;
+    if (ahead < -track.length / 2) ahead += track.length;
+    if (ahead > track.length / 2) ahead -= track.length;
+    if (ahead > -6 && ahead < BOX_SWING) {
+      const k = ahead <= 0 ? 1 : 1 - ahead / BOX_SWING;
+      d += (pit.boxD - d) * Math.min(1, k * 1.4);
+    }
+  }
+  return d;
+}
+
+/** Lap distance of a car's pit box (slot 0 is the first box). */
+export function boxS(track: Track, slot: number): number {
+  return track.pit ? (track.pit.boxS + slot * PIT_BOX_SPACING) % track.length : 0;
 }
