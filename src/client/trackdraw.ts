@@ -1,4 +1,4 @@
-import { inPitWindow, type Track } from '../sim';
+import { MAX_CARS, boxS, inPitWindow, type Track } from '../sim';
 
 /** Precomputed Path2D shapes for a track, in world meters. */
 export interface TrackShapes {
@@ -95,15 +95,18 @@ export function buildShapes(t: Track): TrackShapes {
         else pitLine.lineTo(x, y);
       });
     }
-    const bi = Math.round(pit.boxS / t.step) % t.n;
-    const c = (ds: number, dd: number) => {
-      const i = (bi + Math.round(ds / t.step) + t.n) % t.n;
-      return offsetPoint(t, i, pit.boxD + dd);
-    };
-    const corners = [c(-4, -2.5), c(4, -2.5), c(4, 2.5), c(-4, 2.5)];
-    pitBox.moveTo(corners[0][0], corners[0][1]);
-    for (const [x, y] of corners.slice(1)) pitBox.lineTo(x, y);
-    pitBox.closePath();
+    // One box per grid slot down the lane.
+    for (let slot = 0; slot < MAX_CARS; slot++) {
+      const bi = Math.round(boxS(t, slot) / t.step) % t.n;
+      const c = (ds: number, dd: number) => {
+        const i = (bi + Math.round(ds / t.step) + t.n) % t.n;
+        return offsetPoint(t, i, pit.boxD + dd);
+      };
+      const corners = [c(-4, -2), c(4, -2), c(4, 2), c(-4, 2)];
+      pitBox.moveTo(corners[0][0], corners[0][1]);
+      for (const [x, y] of corners.slice(1)) pitBox.lineTo(x, y);
+      pitBox.closePath();
+    }
   }
 
   const walls = closed((i) => -t.wall[i * 2]);

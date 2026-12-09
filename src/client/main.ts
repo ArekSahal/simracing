@@ -1,15 +1,24 @@
 import './style.css';
 import {
+  AiDriver,
   CAR,
   COMPOUNDS,
   FUEL,
   LAKESIDE,
   PRACTICE,
   SIM_DT,
+  SIM_HZ,
   buildTrack,
   createWorld,
+  fieldSkills,
+  raceDistance,
+  raceTime,
   serviceTime,
+  standings,
   stepWorld,
+  type AiLevel,
+  type CarInput,
+  type CarSetup,
   type CarState,
   type Compound,
   type PitPlan,
@@ -21,7 +30,7 @@ import { EngineAudio } from './audio';
 import { TouchControls, requestMotionPermission } from './input/controls';
 import { loadSettings, saveSettings, type ControlSettings } from './input/settings';
 import { FixedStepper } from './loop';
-import { Renderer, lerpCar } from './render';
+import { Renderer, lerpCar, type Rival } from './render';
 import { BUILD_ID, watchForUpdates } from './update';
 
 watchForUpdates();
@@ -91,9 +100,11 @@ interface RaceSetup {
   use: number;
   compound: Compound;
   fuel: number;
+  opponents: number;
+  level: AiLevel;
 }
 const SETUP_KEY = 'simracing.setup.v1';
-let setup: RaceSetup = { laps: 10, use: 3, compound: 'medium', fuel: 50 };
+let setup: RaceSetup = { laps: 10, use: 3, compound: 'medium', fuel: 50, opponents: 5, level: 'medium' };
 try {
   setup = { ...setup, ...JSON.parse(localStorage.getItem(SETUP_KEY) ?? '{}') };
 } catch {
@@ -130,7 +141,7 @@ $('start').addEventListener('click', (e) => {
   if (!b || !seg) return;
   const key = seg.dataset.setup as keyof RaceSetup;
   const raw = b.dataset.value ?? '';
-  setup = { ...setup, [key]: key === 'compound' ? raw : Number(raw) } as RaceSetup;
+  setup = { ...setup, [key]: key === 'compound' || key === 'level' ? raw : Number(raw) } as RaceSetup;
   try {
     localStorage.setItem(SETUP_KEY, JSON.stringify(setup));
   } catch {
@@ -139,10 +150,47 @@ $('start').addEventListener('click', (e) => {
   renderSetup();
 });
 
+// --- Opponents -------------------------------------------------------------------
+
+/** Body colors and names of the AI cars, in car order. */
+const RIVALS = [
+  { name: 'Blue', color: '#3d8bff' },
+  { name: 'Green', color: '#3cc46a' },
+  { name: 'Yellow', color: '#f2cf2b' },
+  { name: 'Purple', color: '#a05cf0' },
+  { name: 'Cyan', color: '#2fd4d4' },
+  { name: 'Orange', color: '#ff8a2a' },
+  { name: 'Pink', color: '#ff5fa8' },
+];
+const PLAYER_COLOR = '#e8e8e8';
+const carName = (i: number) => (i === 0 ? 'You' : RIVALS[i - 1].name);
+const carColor = (i: number) => (i === 0 ? PLAYER_COLOR : RIVALS[i - 1].color);
+
+let drivers: AiDriver[] = [];
+
+/**
+ * AI strategies: enough fuel for the race if the tank holds it, else for a
+ * bit over half (one stop). Compounds vary so the field runs different plans.
+ */
+function opponentSetups(session: Session, count: number): CarSetup[] {
+  const perLap = 2.7 * session.fuelUse;
+  const whole = perLap * (session.laps + 1);
+  const fuel = Math.ceil(whole <= FUEL.tankLiters ? whole : perLap * (session.laps / 2 + 1.5));
+  const compounds: Compound[] = ['medium', 'hard', 'soft'];
+  return Array.from({ length: count }, (_, i) => ({ fuel: Math.min(FUEL.tankLiters, fuel), compound: compounds[i % 3] }));
+}
+
+/** Seconds of lights before the start: one red light a second, then lights out. */
+const START_DELAY = 5.5;
+
 async function startSession(session: Session): Promise<void> {
   audio.start();
   if (settings.steering === 'tilt') await requestMotionPermission();
-  curr = prev = createWorld(track, session, { fuel: setup.fuel, compound: setup.compound });
+  const count = session.mode === 'race' ? setup.opponents : 0;
+  if (session.mode === 'race' && count > 0) session = { ...session, startTick: Math.round(START_DELAY * SIM_HZ) };
+  curr = prev = createWorld(track, session, { fuel: setup.fuel, compound: setup.compound }, opponentSetups(session, count));
+  const skills = fieldSkills(setup.level, count);
+  drivers = skills.map((skill, k) => new AiDriver(track, k + 1, skill));
   fuelAtLapStart = -1;
   lapsSeenForFuel = -1;
   lastPenalty = 0;
@@ -202,14 +250,36 @@ $('pit-done').addEventListener('click', () => {
 
 function showFinish(car: CarState): void {
   const t = car.timing;
-  const raceTime = (t.finishTick - t.raceStartTick) * SIM_DT + t.penalty;
-  $('finish-body').innerHTML = [
-    `Race time <b>${formatTime(raceTime)}</b>${t.penalty ? ` (incl. ${t.penalty} s penalty)` : ''}`,
-    `Best lap ${formatTime(t.bestLap)}`,
-    `Pit stops ${car.pit.stops}`,
-  ].join('<br>');
+  if (curr.cars.length === 1) {
+    const time = raceTime(car);
+    $('finish-body').innerHTML = [
+      `Race time <b>${formatTime(time)}</b>${t.penalty ? ` (incl. ${t.penalty} s penalty)` : ''}`,
+      `Best lap ${formatTime(t.bestLap)}`,
+      `Pit stops ${car.pit.stops}`,
+    ].join('<br>');
+  } else renderResults();
   $('finish').hidden = false;
 }
+
+/** Results table; cars still running show where they are. Refreshed while the finish screen is up. */
+function renderResults(): void {
+  const order = standings(curr, track);
+  const winner = curr.cars[order[0]];
+  const rows = order.map((i, p) => {
+    const c = curr.cars[i];
+    let result: string;
+    if (c.finished && p === 0) result = formatTime(raceTime(c));
+    else if (c.finished && c.timing.finishLaps < winner.timing.finishLaps) {
+      const down = winner.timing.finishLaps - c.timing.finishLaps;
+      result = `+${down} lap${down > 1 ? 's' : ''}`;
+    } else if (c.finished) result = `+${(raceTime(c) - raceTime(winner)).toFixed(1)} s`;
+    else result = c.fuel <= 0 ? 'Out of fuel' : 'Running';
+    const pen = c.timing.penalty ? ` (+${c.timing.penalty} s)` : '';
+    return `<tr class="${i === 0 ? 'me' : ''}"><td>${p + 1}</td><td><span class="swatch" style="background:${carColor(i)}"></span>${carName(i)}</td><td>${result}${pen}</td><td>${formatTime(c.timing.bestLap)}</td><td>${c.pit.stops} stop${c.pit.stops === 1 ? '' : 's'}</td></tr>`;
+  });
+  $('finish-body').innerHTML = `<table>${rows.join('')}</table>`;
+}
+
 $('finish-again').addEventListener('click', () => startSession(curr.session));
 $('finish-menu').addEventListener('click', () => {
   $('finish').hidden = true;
@@ -271,6 +341,54 @@ function updateCarPanel(car: CarState, session: Session): void {
   hud.pitBanner.classList.toggle('warn', warn);
 }
 
+const raceHud = {
+  pos: $('race-pos'),
+  posNo: $('pos-no'),
+  gaps: $('pos-gaps'),
+  tow: $('tow'),
+  lights: $('lights'),
+  lamps: [...document.querySelectorAll<HTMLElement>('#lights i')],
+};
+let lastResults = 0;
+
+/** Position, gaps to the cars either side, the tow indicator and the start lights. */
+function updateRaceHud(world: WorldState): void {
+  const me = world.cars[0];
+  const multi = world.cars.length > 1;
+  raceHud.pos.hidden = !multi;
+  raceHud.tow.hidden = !(me.draft > 0.08 && me.speed > 15);
+  if (multi) {
+    const order = standings(world, track);
+    const p = order.indexOf(0);
+    raceHud.posNo.textContent = `P${p + 1}/${order.length}`;
+    // Gap in seconds from the distance between the cars at the current pace.
+    const gap = (i: number) => {
+      const d = Math.abs(raceDistance(world.cars[i], track) - raceDistance(me, track));
+      return d / Math.max(20, (Math.abs(me.speed) + Math.abs(world.cars[i].speed)) / 2);
+    };
+    const lines: string[] = [];
+    if (p > 0) lines.push(`▲ ${carName(order[p - 1])} ${gap(order[p - 1]).toFixed(1)}`);
+    if (p < order.length - 1) lines.push(`▼ ${carName(order[p + 1])} ${gap(order[p + 1]).toFixed(1)}`);
+    raceHud.gaps.textContent = lines.join('\n');
+  }
+  // Start lights: one red a second, all out at the start tick; green flashes briefly.
+  const start = world.session.startTick ?? 0;
+  const t = world.tick / SIM_HZ;
+  const out = start / SIM_HZ;
+  const showLights = start > 0 && t < out + 1;
+  raceHud.lights.hidden = !showLights;
+  if (showLights) {
+    const lit = t >= out ? 0 : Math.min(5, Math.floor(t - (out - 5.5)));
+    raceHud.lamps.forEach((l, i) => l.classList.toggle('on', i < lit));
+    raceHud.lights.classList.toggle('go', t >= out);
+  }
+  // Keep the results table current while other cars finish.
+  if (finishShown && multi && performance.now() - lastResults > 500) {
+    lastResults = performance.now();
+    renderResults();
+  }
+}
+
 /** Sector box color: purple = best ever, green = better than the best lap's sector, yellow = slower. */
 function sectorClass(time: number, best: number): string {
   if (time < 0) return '';
@@ -284,7 +402,9 @@ let fps = 0;
 const stepper = new FixedStepper(SIM_DT, {
   tick() {
     prev = curr;
-    curr = stepWorld(curr, [controls.takeInput()], track);
+    const inputs: CarInput[] = [controls.takeInput()];
+    for (const d of drivers) inputs.push(d.input(curr, SIM_DT));
+    curr = stepWorld(curr, inputs, track);
     laps.onTick(curr.cars[0], curr.tick);
   },
   render(alpha) {
@@ -297,8 +417,11 @@ const stepper = new FixedStepper(SIM_DT, {
     const car = lerpCar(prev.cars[0], curr.cars[0], alpha);
     const t = curr.cars[0].timing;
     const lapSeconds = t.lapStartTick >= 0 ? (curr.tick - t.lapStartTick) * SIM_DT : -1;
+    const rivals: Rival[] = [];
+    for (let i = 1; i < curr.cars.length; i++) rivals.push({ car: lerpCar(prev.cars[i], curr.cars[i], alpha), color: carColor(i) });
     renderer.draw(car, {
       camera: settings.camera,
+      rivals,
       telemetry: settings.telemetry,
       ghost: settings.ghost ? laps.ghostAt(lapSeconds) : null,
       paddles: settings.shifting === 'paddles',
@@ -308,6 +431,7 @@ const stepper = new FixedStepper(SIM_DT, {
     const lapLabel = session.mode === 'race' ? `LAP ${Math.min(t.laps + 1, session.laps)}/${session.laps}` : `LAP ${t.laps + 1}`;
     hud.lapNo.textContent = t.lapStartTick < 0 ? (session.mode === 'race' ? 'FORMATION' : 'OUT LAP') : `${lapLabel}${t.invalid ? ' · INVALID' : ''}`;
     updateCarPanel(curr.cars[0], session);
+    updateRaceHud(curr);
     if (curr.cars[0].finished && !finishShown) {
       finishShown = true;
       showFinish(curr.cars[0]);

@@ -68,6 +68,7 @@ export function newTiming(): LapTiming {
     raceStartTick: -1,
     finishTick: -1,
     penalty: 0,
+    finishLaps: -1,
   };
 }
 
@@ -88,13 +89,21 @@ export function tireGrip(compound: Compound, temp: number, wear: number): number
   return COMPOUNDS[compound].grip * thermal * (1 - worn);
 }
 
+/** Aero multipliers from the cars ahead. */
+export interface AirFlow {
+  drag: number;
+  downforce: number;
+}
+
+export const CLEAN_AIR: AirFlow = { drag: 1, downforce: 1 };
+
 /** Multipliers for tire wear and fuel use (race settings). */
 export interface Consumption {
   wear: number;
   fuel: number;
 }
 
-export function createCar(x = 0, y = 0, heading = 0, fuel = 60, compound: Compound = 'medium'): CarState {
+export function createCar(x = 0, y = 0, heading = 0, fuel = 60, compound: Compound = 'medium', slot = 0): CarState {
   const car: CarState = {
     x,
     y,
@@ -117,6 +126,8 @@ export function createCar(x = 0, y = 0, heading = 0, fuel = 60, compound: Compou
     compound,
     pit: { plan: { fuel: 0, tires: null }, inLane: false, service: 0, served: false, speeding: false, stops: 0 },
     finished: false,
+    slot,
+    draft: 0,
   };
   const loads = staticLoads(carMass(car));
   car.wheels.forEach((w, i) => (w.load = loads[i]));
@@ -178,6 +189,8 @@ export function stepCar(
   use: Consumption = { wear: 1, fuel: 1 },
   /** Speed limit (m/s) enforced by the pit limiter, or 0 for none. */
   limit = 0,
+  /** Air around the car: slipstream cuts drag, dirty air cuts downforce (multipliers). */
+  air: AirFlow = CLEAN_AIR,
 ): CarState {
   const aids = input.aids ?? true;
   const mass = carMass(car);
@@ -213,7 +226,7 @@ export function stepCar(
 
   // --- Loads: static + aero + weight transfer --------------------------------
   const speed2 = u * u;
-  const downforce = 0.5 * CAR.airDensity * CAR.downforceArea * speed2;
+  const downforce = 0.5 * CAR.airDensity * CAR.downforceArea * air.downforce * speed2;
   const base = staticLoads(mass);
   const longShift = (mass * car.accelLong * CAR.cgHeight) / CAR.wheelbase / 2;
   const latTotal = (mass * car.accelLat * CAR.cgHeight) / CAR.trackWidth;
@@ -364,7 +377,7 @@ export function stepCar(
   }
 
   // --- Aero drag -----------------------------------------------------------
-  const drag = 0.5 * CAR.airDensity * CAR.dragArea * Math.hypot(u, v);
+  const drag = 0.5 * CAR.airDensity * CAR.dragArea * air.drag * Math.hypot(u, v);
   fxCar -= drag * u;
   fyCar -= drag * v;
 
@@ -401,5 +414,7 @@ export function stepCar(
     compound: car.compound,
     pit: car.pit,
     finished: car.finished,
+    slot: car.slot,
+    draft: 1 - air.drag,
   };
 }

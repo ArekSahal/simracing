@@ -130,3 +130,23 @@ body:not([data-steering="tilt"]) .tilt-only { display: none !important; }
 #pit-banner.warn { background: rgba(170,40,30,.9); }
 #finish-body { font-size: 3.2vh; line-height: 1.6; text-align: center; font-variant-numeric: tabular-nums; }
 #fuel-estimate, #pit-estimate { min-height: 1.5em; }
+
+#race-pos { display: flex; align-items: baseline; gap: 1.2vh; margin-bottom: .4vh; }
+#pos-no { font-size: 4.4vh; font-weight: 800; }
+#pos-gaps { font-size: 2.2vh; line-height: 1.25; opacity: .9; white-space: pre; }
+#tow { position: absolute; bottom: calc(env(safe-area-inset-bottom) + 22vh); left: 50%; transform: translateX(-50%); padding: .5vh 1.6vh;
+  border-radius: 1vh; background: rgba(70,170,255,.85); font-size: 2.4vh; font-weight: 800; letter-spacing: .1em; pointer-events: none; }
+#lights { position: absolute; top: 27vh; left: 50%; transform: translateX(-50%); display: flex; gap: 1.6vh; padding: 1.6vh 2.2vh;
+  border-radius: 2vh; background: rgba(0,0,0,.7); pointer-events: none; }
+#lights i { width: 6vh; height: 6vh; border-radius: 50%; background: #333; }
+#lights i.on { background: #ff2d20; box-shadow: 0 0 2vh #ff2d20; }
+#lights.go i { background: #3ce06a; box-shadow: 0 0 2vh #3ce06a; }
+#finish-body table { margin: 0 auto; border-collapse: collapse; font-size: 2.7vh; line-height: 1.45; }
+#finish-body td { padding: 0 1.4vh; text-align: right; }
+#finish-body td:nth-child(2) { text-align: left; }
+#finish-body tr.me { color: #ffd34d; font-weight: 800; }
+#finish-body .swatch { display: inline-block; width: 1.6vh; height: 1.6vh; border-radius: .4vh; margin-right: .8vh; vertical-align: -.1vh; }
+#start .row { margin: .45vh 0; }
+#start .seg button { padding: 1.1vh 2.4vh; font-size: 2.9vh; }
+#start h1 { font-size: 5.5vh; margin: 0 0 .5vh; }
+#start .action { margin-top: .6vh; }

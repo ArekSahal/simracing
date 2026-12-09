@@ -15,7 +15,9 @@ Controls (change them with ⚙ in game; choices are saved on the phone):
 - Tire telemetry (⚙): per-wheel load, slip and grip use. Tires on the car turn amber at the limit and red when sliding.
 - Track: Lakeside Ring (made up, 2.6 km). Lap and sector timing (purple = best, green = close, yellow = slower), track limits void the lap, best-lap ghost with live delta, minimap. ⚙ > Reset car to track if you get stuck.
 - Races: pick length, tire & fuel use (1x real, 2x, 3x), starting tires (soft/medium/hard) and fuel. Fuel weight slows the car; tires need heat (blue = cold, green = in the window, orange/red = hot) and lose grip as they wear (numbers = % left).
-- Pit stops: tap PIT to plan fuel and tires, take the pit lane on the right before the line, the limiter holds 60 km/h, stop in the yellow box. Speeding in the lane costs 5 s.
+- Opponents: race up to 7 AI cars (Easy, Medium or Hard). Start lights, then the grid goes; you start at the back. The AI follows a racing line, overtakes on the straights, gives room when you're alongside, and plans its own pit stops. P-position and gaps to the cars ahead and behind are top left; the finish screen shows the results.
+- Slipstream: close behind another car you lose up to 40% of your drag (TOW shows on screen), but the dirty air also costs downforce in corners. Cars collide.
+- Pit stops: tap PIT to plan fuel and tires, take the pit lane on the right before the line, the limiter holds 60 km/h, stop in your yellow box (yours is the first one when racing alone; with opponents, one box per car in grid order, so yours is the last one). Speeding in the lane costs 5 s.
 - Camera: follows the car so it always points up the screen, or a fixed north-up view.
 
 ## Develop
