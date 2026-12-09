@@ -1,9 +1,11 @@
 export type SteeringScheme = 'slider' | 'tilt';
-export type ShiftingScheme = 'paddles' | 'auto';
+export type ShiftingScheme = 'swipe' | 'paddles' | 'auto';
+export type CameraMode = 'chase' | 'fixed';
 
 export interface ControlSettings {
   steering: SteeringScheme;
   shifting: ShiftingScheme;
+  camera: CameraMode;
   /** Tilt angle in degrees that gives full steering lock. */
   tiltRange: number;
   invertTilt: boolean;
@@ -11,12 +13,14 @@ export interface ControlSettings {
 
 export const DEFAULT_SETTINGS: ControlSettings = {
   steering: 'slider',
-  shifting: 'paddles',
+  shifting: 'auto',
+  camera: 'chase',
   tiltRange: 30,
   invertTilt: false,
 };
 
-const KEY = 'simracing.controls.v1';
+// v2: new defaults (automatic shifting, chase camera) replace saved v1 choices.
+const KEY = 'simracing.controls.v2';
 
 export function loadSettings(): ControlSettings {
   try {

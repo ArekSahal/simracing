@@ -122,7 +122,8 @@ Revised after playing phase 0: the rotating wheel and swipe shifting were replac
 - **Left half: thumb slider steering.** Put the thumb down anywhere; sliding sideways steers, with finer control near center. Releasing returns the steering to center.
 - **Optional: tilt steering.** Roll the phone like a wheel. Adjustable angle for full lock, reversible direction, and a "set as straight" calibration.
 - **Right half: one-thumb pedal.** Put the thumb down anywhere; slide up for gas, down for brake. Analog, so partial throttle and trail braking work.
-- **Shifting:** paddle buttons in the top corners (left = down, right = up), or automatic shifting as a driver aid (runs inside the sim so it is deterministic).
+- **Shifting:** automatic by default (a driver aid that runs inside the sim so it is deterministic). Manual: while the right thumb holds the pedal, a quick sideways flick shifts (right = up, left = down); only flicks away from where the thumb landed count, so returning the thumb doesn't shift back. Paddle buttons remain as an option.
+- **Camera:** locked to the car (car always points up the screen) by default; fixed north-up view as an option.
 - Feedback: engine sound and shift lights so shifting can be done by eye and ear.
 - Pit lane: the limiter engages automatically at the pit entry line (manual button as an option).
 

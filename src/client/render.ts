@@ -38,8 +38,13 @@ export class Renderer {
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  draw(car: CarState): void {
+  /**
+   * chase: camera locked to the car, which always points up the screen and sits
+   * below center so more of the road ahead is visible. fixed: north-up world view.
+   */
+  draw(car: CarState, camera: 'chase' | 'fixed' = 'chase'): void {
     const { ctx, w, h } = this;
+    const chase = camera === 'chase';
     // Zoom out a little with speed so there is more to see ahead.
     const scale = Math.max(4, Math.min(w, h) / 40 - car.speed * 0.04);
 
@@ -47,13 +52,15 @@ export class Renderer {
     ctx.fillRect(0, 0, w, h);
 
     ctx.save();
-    ctx.translate(w / 2, h / 2);
+    ctx.translate(w / 2, chase ? h * 0.68 : h / 2);
     ctx.scale(scale, scale);
+    if (chase) ctx.rotate(-car.heading - Math.PI / 2);
     ctx.translate(-car.x, -car.y);
 
-    // Grid
-    const halfW = w / 2 / scale + GRID;
-    const halfH = h / 2 / scale + GRID;
+    // Grid (when the view rotates, cover the screen diagonal in every direction)
+    const reach = chase ? Math.hypot(w, h) / scale + GRID : 0;
+    const halfW = chase ? reach : w / 2 / scale + GRID;
+    const halfH = chase ? reach : h / 2 / scale + GRID;
     ctx.strokeStyle = '#3a4046';
     ctx.lineWidth = 1 / scale;
     ctx.beginPath();

@@ -1,6 +1,7 @@
 import type { CarInput } from '../../sim';
 import { angleDelta, sliderAxis, tiltRoll } from './math';
 import type { ControlSettings } from './settings';
+import { SwipeDetector } from './swipe';
 
 const STEER_DEADZONE_PX = 4;
 const STEER_CURVE = 1.3;
@@ -31,7 +32,8 @@ interface Slider {
  * Touch controls:
  * - Left half: put a thumb down anywhere and slide sideways to steer (or tilt the phone).
  * - Right half: put a thumb down anywhere, slide up for gas, down for brake.
- * - Paddles at the top corners: left = shift down, right = shift up (hidden with auto-shift).
+ *   While pressing, flick the thumb right to shift up, left to shift down.
+ * - Optional paddles at the top corners: left = shift down, right = shift up.
  */
 export class TouchControls {
   steer = 0;
@@ -40,6 +42,7 @@ export class TouchControls {
   private steerTarget = 0;
   private steerSlider: Slider = { pointer: null, anchorX: 0, anchorY: 0 };
   private pedalSlider: Slider = { pointer: null, anchorX: 0, anchorY: 0 };
+  private swipe = new SwipeDetector();
   private pendingUp = 0;
   private pendingDown = 0;
   private tiltCenter: number | null = null;
@@ -126,8 +129,8 @@ export class TouchControls {
     this.tiltRaw = tiltRoll(g.x, g.y, Number(angle));
   }
 
-  private queueShift(dir: 1 | -1): void {
-    if (this.settings.shifting === 'auto') return;
+  private queueShift(dir: 1 | -1, source: 'swipe' | 'paddles'): void {
+    if (this.settings.shifting !== source) return;
     if (dir > 0) this.pendingUp++;
     else this.pendingDown++;
     this.onShift(dir);
@@ -157,6 +160,11 @@ export class TouchControls {
       down: (s) => {
         place(pedalIndicator, s.anchorX, s.anchorY);
         pedalIndicator.classList.add('active');
+        this.swipe.reset(s.anchorX);
+      },
+      sample: (t, x, y) => {
+        const dir = this.swipe.add(t, x, y);
+        if (dir !== 0) this.queueShift(dir, 'swipe');
       },
       move: (_dx, dy) => {
         const range = this.pedalRange();
@@ -179,7 +187,13 @@ export class TouchControls {
   private bindSlider(
     zone: HTMLElement,
     s: Slider,
-    h: { enabled(): boolean; down(s: Slider): void; move(dx: number, dy: number): void; up(): void },
+    h: {
+      enabled(): boolean;
+      down(s: Slider): void;
+      move(dx: number, dy: number): void;
+      up(): void;
+      sample?(t: number, x: number, y: number): void;
+    },
   ): void {
     zone.addEventListener('pointerdown', (e) => {
       if (s.pointer !== null || !h.enabled()) return;
@@ -188,11 +202,13 @@ export class TouchControls {
       s.anchorY = e.clientY;
       capture(zone, e.pointerId);
       h.down(s);
+      h.sample?.(e.timeStamp, e.clientX, e.clientY);
       h.move(0, 0);
       e.preventDefault();
     });
     zone.addEventListener('pointermove', (e) => {
       if (e.pointerId !== s.pointer) return;
+      h.sample?.(e.timeStamp, e.clientX, e.clientY);
       h.move(e.clientX - s.anchorX, e.clientY - s.anchorY);
     });
     const release = (e: PointerEvent) => {
@@ -208,7 +224,7 @@ export class TouchControls {
     el.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       el.classList.add('pressed');
-      this.queueShift(dir);
+      this.queueShift(dir, 'paddles');
     });
     const release = () => el.classList.remove('pressed');
     el.addEventListener('pointerup', release);
