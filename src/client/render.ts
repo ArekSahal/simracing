@@ -25,17 +25,24 @@ export class Renderer {
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Canvas 2D not available');
     this.ctx = ctx;
-    this.resize();
-    addEventListener('resize', () => this.resize());
   }
 
-  private resize(): void {
+  /**
+   * Match the canvas pixel buffer to its on-screen size. Checked every frame:
+   * iOS fires 'resize' before the rotated layout settles, and a buffer left at
+   * the old size gets stretched (distorted) to the new one.
+   */
+  private fitToScreen(): void {
     const dpr = Math.min(devicePixelRatio || 1, 3);
-    this.w = this.canvas.clientWidth;
-    this.h = this.canvas.clientHeight;
-    this.canvas.width = Math.round(this.w * dpr);
-    this.canvas.height = Math.round(this.h * dpr);
-    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const w = this.canvas.clientWidth;
+    const h = this.canvas.clientHeight;
+    const bw = Math.round(w * dpr);
+    const bh = Math.round(h * dpr);
+    if (w === this.w && h === this.h && this.canvas.width === bw && this.canvas.height === bh) return;
+    this.w = w;
+    this.h = h;
+    this.canvas.width = bw;
+    this.canvas.height = bh;
   }
 
   /**
@@ -43,7 +50,10 @@ export class Renderer {
    * below center so more of the road ahead is visible. fixed: north-up world view.
    */
   draw(car: CarState, camera: 'chase' | 'fixed' = 'chase'): void {
+    this.fitToScreen();
     const { ctx, w, h } = this;
+    const dpr = this.canvas.width / Math.max(1, w);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const chase = camera === 'chase';
     // Zoom out a little with speed so there is more to see ahead.
     const scale = Math.max(4, Math.min(w, h) / 40 - car.speed * 0.04);

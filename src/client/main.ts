@@ -5,6 +5,9 @@ import { TouchControls, requestMotionPermission } from './input/controls';
 import { loadSettings, saveSettings, type ControlSettings } from './input/settings';
 import { FixedStepper } from './loop';
 import { Renderer, lerpCar } from './render';
+import { BUILD_ID, watchForUpdates } from './update';
+
+watchForUpdates();
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -79,7 +82,7 @@ const stepper = new FixedStepper(SIM_DT, {
     hud.throttle.style.height = `${controls.throttle * 100}%`;
     hud.brake.style.height = `${controls.brake * 100}%`;
     hud.steer.style.left = `${50 + controls.steer * 50}%`;
-    hud.debug.textContent = `${Math.round(fps)} fps · tick ${curr.tick} · ${Math.round(car.rpm)} rpm`;
+    hud.debug.textContent = `${Math.round(fps)} fps · ${Math.round(car.rpm)} rpm · build ${BUILD_ID}`;
   },
 });
 
