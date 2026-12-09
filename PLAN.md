@@ -158,7 +158,7 @@ Each phase ends with something playable on the iPhone.
 
 ## 9. Decisions needed
 
-1. **Web/TypeScript (play from Safari, App Store later) or native Swift (needs a Mac and Xcode).** Recommended: web/TypeScript.
+1. ~~Web/TypeScript or native Swift~~ **Decided (2026-12-09): web/TypeScript.**
 2. **What kind of car** first: GT-style rear-drive car (recommended, forgiving and realistic), open-wheel formula car, or a road car.
 3. **Slipstream in single player** needs another car: add simple AI opponents in phase 4 (recommended), or leave slipstream until multiplayer.
 4. **Track:** a fictional circuit (recommended, no licensing issues) or a layout inspired by a real one.
