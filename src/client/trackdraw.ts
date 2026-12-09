@@ -1,4 +1,4 @@
-import type { Track } from '../sim';
+import { inPitWindow, type Track } from '../sim';
 
 /** Precomputed Path2D shapes for a track, in world meters. */
 export interface TrackShapes {
@@ -7,6 +7,10 @@ export interface TrackShapes {
   kerbs: Path2D;
   gravel: Path2D;
   walls: Path2D;
+  /** Paved pit area, the dashed lane line, and the box outline. */
+  pitApron: Path2D;
+  pitLine: Path2D;
+  pitBox: Path2D;
   start: { x: number; y: number; angle: number };
   /** Bounding box for the minimap. */
   bounds: { minX: number; minY: number; maxX: number; maxY: number };
@@ -72,6 +76,36 @@ export function buildShapes(t: Track): TrackShapes {
       gravel.closePath();
     }
   }
+  const pitApron = new Path2D();
+  const pitLine = new Path2D();
+  const pitBox = new Path2D();
+  const pit = t.pit;
+  if (pit) {
+    const lane = runs(t.n, (i) => inPitWindow(pit, t.length, t.s[i]))[0] ?? [];
+    const inner = lane.map((i) => offsetPoint(t, i, half - 0.5));
+    const outer = lane.map((i) => offsetPoint(t, i, pit.outer));
+    if (inner.length) {
+      pitApron.moveTo(inner[0][0], inner[0][1]);
+      for (const [x, y] of inner) pitApron.lineTo(x, y);
+      for (let k = outer.length - 1; k >= 0; k--) pitApron.lineTo(outer[k][0], outer[k][1]);
+      pitApron.closePath();
+      lane.forEach((i, k) => {
+        const [x, y] = offsetPoint(t, i, pit.inner);
+        if (k === 0) pitLine.moveTo(x, y);
+        else pitLine.lineTo(x, y);
+      });
+    }
+    const bi = Math.round(pit.boxS / t.step) % t.n;
+    const c = (ds: number, dd: number) => {
+      const i = (bi + Math.round(ds / t.step) + t.n) % t.n;
+      return offsetPoint(t, i, pit.boxD + dd);
+    };
+    const corners = [c(-4, -2.5), c(4, -2.5), c(4, 2.5), c(-4, 2.5)];
+    pitBox.moveTo(corners[0][0], corners[0][1]);
+    for (const [x, y] of corners.slice(1)) pitBox.lineTo(x, y);
+    pitBox.closePath();
+  }
+
   const walls = closed((i) => -t.wall[i * 2]);
   walls.addPath(closed((i) => t.wall[i * 2 + 1]));
 
@@ -91,6 +125,9 @@ export function buildShapes(t: Track): TrackShapes {
     kerbs,
     gravel,
     walls,
+    pitApron,
+    pitLine,
+    pitBox,
     start: { x: t.px[0], y: t.py[0], angle: Math.atan2(t.ty[0], t.tx[0]) },
     bounds: { minX, minY, maxX, maxY },
   };
@@ -103,9 +140,24 @@ export function drawTrack(ctx: CanvasRenderingContext2D, t: Track, sh: TrackShap
   ctx.fillStyle = '#b8a27a';
   ctx.fill(sh.gravel);
 
+  ctx.fillStyle = '#44484e';
+  ctx.fill(sh.pitApron);
+
   ctx.strokeStyle = '#4a4e54';
   ctx.lineWidth = t.width;
   ctx.stroke(sh.asphalt);
+
+  // Pit lane: dashed line between the track and the lane, and the box.
+  ctx.strokeStyle = '#e9e9e9';
+  ctx.lineWidth = 0.3;
+  ctx.setLineDash([3, 3]);
+  ctx.stroke(sh.pitLine);
+  ctx.setLineDash([]);
+  ctx.fillStyle = 'rgba(255,210,0,.25)';
+  ctx.fill(sh.pitBox);
+  ctx.strokeStyle = '#ffd200';
+  ctx.lineWidth = 0.3;
+  ctx.stroke(sh.pitBox);
 
   ctx.strokeStyle = '#e9e9e9';
   ctx.lineWidth = 0.25;

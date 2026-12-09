@@ -14,6 +14,8 @@ Controls (change them with ⚙ in game; choices are saved on the phone):
 - Driving aids (ABS, traction control, steering help) are on by default; turn them off in ⚙ for full sim.
 - Tire telemetry (⚙): per-wheel load, slip and grip use. Tires on the car turn amber at the limit and red when sliding.
 - Track: Lakeside Ring (made up, 2.6 km). Lap and sector timing (purple = best, green = close, yellow = slower), track limits void the lap, best-lap ghost with live delta, minimap. ⚙ > Reset car to track if you get stuck.
+- Races: pick length, tire & fuel use (1x real, 2x, 3x), starting tires (soft/medium/hard) and fuel. Fuel weight slows the car; tires need heat (blue = cold, green = in the window, orange/red = hot) and lose grip as they wear (numbers = % left).
+- Pit stops: tap PIT to plan fuel and tires, take the pit lane on the right before the line, the limiter holds 60 km/h, stop in the yellow box. Speeding in the lane costs 5 s.
 - Camera: follows the car so it always points up the screen, or a fixed north-up view.
 
 ## Develop

@@ -15,6 +15,41 @@ export interface CarInput {
   aids?: boolean;
   /** Edge-triggered: put the car back on the track, stopped (invalidates the lap). */
   reset?: boolean;
+  /** When present, replaces the car's pit stop plan. */
+  pitPlan?: PitPlan;
+}
+
+export type Compound = 'soft' | 'medium' | 'hard';
+
+/** What the crew does at the next stop. */
+export interface PitPlan {
+  /** Liters to add (capped at the tank size). */
+  fuel: number;
+  /** New tires of this compound, or null to keep the current set. */
+  tires: Compound | null;
+}
+
+export interface PitState {
+  plan: PitPlan;
+  /** In the pit lane (speed limiter active). */
+  inLane: boolean;
+  /** Seconds of service left while stopped in the box, 0 when not being serviced. */
+  service: number;
+  /** Already stopped on this visit to the pit lane. */
+  served: boolean;
+  /** Already penalized for speeding on this visit. */
+  speeding: boolean;
+  stops: number;
+}
+
+/** Session rules shared by every car. */
+export interface Session {
+  mode: 'practice' | 'race';
+  /** Race length in laps (race mode). */
+  laps: number;
+  /** Multipliers on tire wear and fuel use, to make short races need strategy. */
+  wear: number;
+  fuelUse: number;
 }
 
 export const NEUTRAL_INPUT: CarInput = Object.freeze({
@@ -46,6 +81,10 @@ export interface WheelState {
   slip: number;
   /** ABS / traction-control modulation, 1 = no intervention. */
   aid: number;
+  /** Tread temperature, C. */
+  temp: number;
+  /** 0 = new, 1 = fully worn. */
+  wear: number;
 }
 
 export interface CarState {
@@ -77,6 +116,12 @@ export interface CarState {
   /** Nearest track sample (search hint), -1 when there is no track. */
   trackIdx: number;
   timing: LapTiming;
+  /** Liters in the tank. */
+  fuel: number;
+  compound: Compound;
+  pit: PitState;
+  /** Race finished (race mode). */
+  finished: boolean;
 }
 
 /** Lap timing, in seconds. -1 means "none yet". */
@@ -99,9 +144,16 @@ export interface LapTiming {
   bestSectors: number[];
   /** Current lap broke track limits (or the car was reset). */
   invalid: boolean;
+  /** Tick the first timed lap started (race start), -1 before. */
+  raceStartTick: number;
+  /** Tick the race was finished, -1 before. */
+  finishTick: number;
+  /** Time penalties added to the race time, seconds. */
+  penalty: number;
 }
 
 export interface WorldState {
   tick: number;
+  session: Session;
   cars: CarState[];
 }

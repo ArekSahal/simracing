@@ -1,4 +1,4 @@
-import type { CarInput } from '../../sim';
+import type { CarInput, PitPlan } from '../../sim';
 import { angleDelta, sliderAxis, tiltRoll } from './math';
 import type { ControlSettings } from './settings';
 import { SwipeDetector } from './swipe';
@@ -44,6 +44,7 @@ export class TouchControls {
   private pedalSlider: Slider = { pointer: null, anchorX: 0, anchorY: 0 };
   private swipe = new SwipeDetector();
   private pendingReset = false;
+  private pendingPlan: PitPlan | null = null;
   private pendingUp = 0;
   private pendingDown = 0;
   private tiltCenter: number | null = null;
@@ -67,6 +68,11 @@ export class TouchControls {
     document.body.dataset.steering = s.steering;
     document.body.dataset.shifting = s.shifting;
     this.recenterTilt();
+  }
+
+  /** Send a new pit stop plan to the car on the next tick. */
+  setPitPlan(plan: PitPlan): void {
+    this.pendingPlan = plan;
   }
 
   /** Put the car back on track on the next tick. */
@@ -94,8 +100,10 @@ export class TouchControls {
       autoShift: this.settings.shifting === 'auto',
       aids: this.settings.aids,
       reset: this.pendingReset,
+      ...(this.pendingPlan ? { pitPlan: this.pendingPlan } : {}),
     };
     this.pendingReset = false;
+    this.pendingPlan = null;
     if (this.pendingUp > 0) this.pendingUp--;
     if (this.pendingDown > 0) this.pendingDown--;
     return input;

@@ -1,7 +1,7 @@
-import { CAR } from './params';
+import { CAR, COMPOUNDS, FUEL, TIRE_THERMAL } from './params';
 import { peakForce, tireForce } from './tire';
 import type { SurfaceProps } from './track';
-import { FL, FR, RL, RR, type CarInput, type CarState, type LapTiming, type WheelState } from './types';
+import { FL, FR, RL, RR, type CarInput, type CarState, type Compound, type LapTiming, type WheelState } from './types';
 
 /**
  * Four-wheel top-down car: a 2D rigid body (x, y, heading, velocity, yaw rate)
@@ -65,14 +65,36 @@ export function newTiming(): LapTiming {
     bestLap: -1,
     bestSectors: [-1, -1, -1],
     invalid: false,
+    raceStartTick: -1,
+    finishTick: -1,
+    penalty: 0,
   };
 }
 
 function newWheel(): WheelState {
-  return { omega: 0, load: 0, slipRatio: 0, slipAngle: 0, slip: 0, aid: 1 };
+  return { omega: 0, load: 0, slipRatio: 0, slipAngle: 0, slip: 0, aid: 1, temp: TIRE_THERMAL.freshTemp, wear: 0 };
 }
 
-export function createCar(x = 0, y = 0, heading = 0): CarState {
+export function carMass(car: CarState): number {
+  return CAR.mass + car.fuel * FUEL.kgPerLiter;
+}
+
+/** Grip multiplier from tread temperature (window around the compound's optimum) and wear. */
+export function tireGrip(compound: Compound, temp: number, wear: number): number {
+  const th = TIRE_THERMAL;
+  const x = (temp - COMPOUNDS[compound].optimalTemp) / th.tempWindow;
+  const thermal = 1 - th.tempGripLoss * Math.min(1, x * x);
+  const worn = wear < 0.7 ? th.wearGripLoss * (wear / 0.7) : th.wearGripLoss + th.wearCliffLoss * ((wear - 0.7) / 0.3) ** 2;
+  return COMPOUNDS[compound].grip * thermal * (1 - worn);
+}
+
+/** Multipliers for tire wear and fuel use (race settings). */
+export interface Consumption {
+  wear: number;
+  fuel: number;
+}
+
+export function createCar(x = 0, y = 0, heading = 0, fuel = 60, compound: Compound = 'medium'): CarState {
   const car: CarState = {
     x,
     y,
@@ -91,15 +113,19 @@ export function createCar(x = 0, y = 0, heading = 0): CarState {
     accelLat: 0,
     trackIdx: -1,
     timing: newTiming(),
+    fuel,
+    compound,
+    pit: { plan: { fuel: 0, tires: null }, inLane: false, service: 0, served: false, speeding: false, stops: 0 },
+    finished: false,
   };
-  const loads = staticLoads();
+  const loads = staticLoads(carMass(car));
   car.wheels.forEach((w, i) => (w.load = loads[i]));
   return car;
 }
 
-function staticLoads(): number[] {
-  const front = (CAR.mass * G * CAR.cgToRear) / CAR.wheelbase / 2;
-  const rear = (CAR.mass * G * CAR.cgToFront) / CAR.wheelbase / 2;
+function staticLoads(mass: number): number[] {
+  const front = (mass * G * CAR.cgToRear) / CAR.wheelbase / 2;
+  const rear = (mass * G * CAR.cgToFront) / CAR.wheelbase / 2;
   return [front, front, rear, rear];
 }
 
@@ -149,8 +175,12 @@ export function stepCar(
   input: CarInput,
   dt: number,
   surfaces: readonly SurfaceProps[] = [ASPHALT, ASPHALT, ASPHALT, ASPHALT],
+  use: Consumption = { wear: 1, fuel: 1 },
+  /** Speed limit (m/s) enforced by the pit limiter, or 0 for none. */
+  limit = 0,
 ): CarState {
   const aids = input.aids ?? true;
+  const mass = carMass(car);
   const cos = Math.cos(car.heading);
   const sin = Math.sin(car.heading);
   // Body velocity in the car frame (u forward, v right).
@@ -184,9 +214,9 @@ export function stepCar(
   // --- Loads: static + aero + weight transfer --------------------------------
   const speed2 = u * u;
   const downforce = 0.5 * CAR.airDensity * CAR.downforceArea * speed2;
-  const base = staticLoads();
-  const longShift = (CAR.mass * car.accelLong * CAR.cgHeight) / CAR.wheelbase / 2;
-  const latTotal = (CAR.mass * car.accelLat * CAR.cgHeight) / CAR.trackWidth;
+  const base = staticLoads(mass);
+  const longShift = (mass * car.accelLong * CAR.cgHeight) / CAR.wheelbase / 2;
+  const latTotal = (mass * car.accelLat * CAR.cgHeight) / CAR.trackWidth;
   const latFront = latTotal * CAR.rollStiffnessFront;
   const latRear = latTotal * (1 - CAR.rollStiffnessFront);
   const dfFront = (downforce * CAR.downforceFront) / 2;
@@ -203,6 +233,9 @@ export function stepCar(
   const shifting = shiftTimer > 0;
   const ratio = overallRatio(gear);
   let throttle = clamp(input.throttle, 0, 1);
+  // Pit limiter cuts power at the limit; an empty tank cuts it completely.
+  if (limit > 0 && u > limit - 0.3) throttle = 0;
+  if (car.fuel <= 0) throttle = 0;
   const brake = clamp(input.brake, 0, 1);
 
   // Traction control: trim throttle when the rear tires spin past their peak,
@@ -264,7 +297,8 @@ export function stepCar(
     const denom = Math.max(Math.abs(vLong), LOW_SPEED);
 
     const surface = surfaces[i];
-    const peak = peakForce(loads[i], surface.grip * (front ? 1 : CAR.rearGrip));
+    const grip = tireGrip(car.compound, prev.temp, prev.wear);
+    const peak = peakForce(loads[i], surface.grip * grip * (front ? 1 : CAR.rearGrip));
     const slipAngle = Math.atan2(vLat, denom);
     const R = CAR.wheelRadius;
 
@@ -316,7 +350,17 @@ export function stepCar(
     fyCar += fy;
     moment += px * fy - py * fx;
 
-    wheels.push({ omega, load: loads[i], slipRatio, slipAngle, slip: f.s, aid });
+    // Tread heat from sliding (force x slip speed) and carcass flex; cooling to air.
+    const th = TIRE_THERMAL;
+    const slidePower = Math.abs(f.fx * (omega * R - vLong)) + Math.abs(f.fy * vLat);
+    const rollPower = th.rollingHeat * loads[i] * Math.abs(vLong);
+    const cool = (th.cooling + th.coolingPerSpeed * Math.abs(vLong)) * (prev.temp - th.ambient);
+    const temp = prev.temp + ((slidePower + rollPower - cool) * dt) / th.heatCapacity;
+    // Wear from sliding energy, faster on softer compounds and outside the temperature window.
+    const hot = Math.max(0, prev.temp - COMPOUNDS[car.compound].optimalTemp - 15) / 30;
+    const wear = Math.min(1, prev.wear + slidePower * dt * th.wearPerJoule * COMPOUNDS[car.compound].wear * use.wear * (1 + hot));
+
+    wheels.push({ omega, load: loads[i], slipRatio, slipAngle, slip: f.s, aid, temp, wear });
   }
 
   // --- Aero drag -----------------------------------------------------------
@@ -325,8 +369,8 @@ export function stepCar(
   fyCar -= drag * v;
 
   // --- Integrate (semi-implicit Euler in the world frame) --------------------
-  const ax = fxCar / CAR.mass;
-  const ay = fyCar / CAR.mass;
+  const ax = fxCar / mass;
+  const ay = fyCar / mass;
   const vx = car.vx + (ax * cos - ay * sin) * dt;
   const vy = car.vy + (ax * sin + ay * cos) * dt;
   const yawRate = r + (moment / CAR.inertiaYaw) * dt;
@@ -353,5 +397,9 @@ export function stepCar(
     accelLat: car.accelLat + (ay - car.accelLat) * k,
     trackIdx: car.trackIdx,
     timing: car.timing,
+    fuel: Math.max(0, car.fuel - (FUEL.idleBurn + FUEL.fullBurn * throttle * (rpm / CAR.maxRpm)) * use.fuel * dt),
+    compound: car.compound,
+    pit: car.pit,
+    finished: car.finished,
   };
 }
